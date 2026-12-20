@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+
+# Build outputs
+dist/
+frontend/dist/
+backend/.aws-sam/
+backend/.esbuild-check/
+
+# Local environment secrets
+.env
+.env.local
+frontend/.env
+backend/.env
+
+# OS / logs
+.DS_Store
+Thumbs.db
+*.log
+

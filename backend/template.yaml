@@ -1,0 +1,139 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Shaadi Seating Solver — Winter Hacks AWS Serverless Backend (3 Lambdas + Function URLs + Step Functions)
+
+Parameters:
+  BedrockModelId:
+    Type: String
+    Default: amazon.nova-lite-v1:0
+    Description: Amazon Bedrock multimodal model ID used ONLY by scan-hall and parse-guests
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 30
+    MemorySize: 512
+    Environment:
+      Variables:
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
+
+Resources:
+  ScanHallFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: shaadi-scan-hall
+      CodeUri: .
+      Handler: handlers/scanHall.handler
+      Policies:
+        - Statement:
+            - Sid: AllowBedrockVisionScanHall
+              Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource: '*'
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins:
+            - '*'
+          AllowMethods:
+            - POST
+            - OPTIONS
+          AllowHeaders:
+            - content-type
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: false
+        EntryPoints:
+          - handlers/scanHall.ts
+
+  ParseGuestsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: shaadi-parse-guests
+      CodeUri: .
+      Handler: handlers/parseGuests.handler
+      Policies:
+        - Statement:
+            - Sid: AllowBedrockVisionParseGuests
+              Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource: '*'
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins:
+            - '*'
+          AllowMethods:
+            - POST
+            - OPTIONS
+          AllowHeaders:
+            - content-type
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: false
+        EntryPoints:
+          - handlers/parseGuests.ts
+
+  SolveSeatingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: shaadi-solve-seating
+      CodeUri: .
+      Handler: handlers/solveSeating.handler
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins:
+            - '*'
+          AllowMethods:
+            - POST
+            - OPTIONS
+          AllowHeaders:
+            - content-type
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: false
+        EntryPoints:
+          - handlers/solveSeating.ts
+
+  ShaadiSeatingPipeline:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: shaadi-seating-pipeline
+      DefinitionUri: step-function.asl.json
+      DefinitionSubstitutions:
+        ScanHallFunctionArn: !GetAtt ScanHallFunction.Arn
+        ParseGuestsFunctionArn: !GetAtt ParseGuestsFunction.Arn
+        SolveSeatingFunctionArn: !GetAtt SolveSeatingFunction.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref ScanHallFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref ParseGuestsFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref SolveSeatingFunction
+
+Outputs:
+  ScanHallFunctionUrl:
+    Description: Lambda Function URL for scan-hall (set as VITE_API_SCAN_HALL_URL)
+    Value: !GetAtt ScanHallFunctionUrl.FunctionUrl
+  ParseGuestsFunctionUrl:
+    Description: Lambda Function URL for parse-guests (set as VITE_API_PARSE_GUESTS_URL)
+    Value: !GetAtt ParseGuestsFunctionUrl.FunctionUrl
+  SolveSeatingFunctionUrl:
+    Description: Lambda Function URL for solve-seating (set as VITE_API_SOLVE_URL)
+    Value: !GetAtt SolveSeatingFunctionUrl.FunctionUrl
+  StateMachineArn:
+    Description: AWS Step Functions state machine ARN orchestrating scan-hall + parse-guests -> solve-seating
+    Value: !Ref ShaadiSeatingPipeline

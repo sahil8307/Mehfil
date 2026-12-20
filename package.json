@@ -1,0 +1,14 @@
+{
+  "name": "shaadi-seating-solver",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "dev:api": "npm --prefix backend run dev:api",
+    "build": "npm --prefix frontend run build",
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run build",
+    "test:solver": "node scripts/verify-solver.mjs"
+  }
+}
+

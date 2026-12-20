@@ -1,0 +1,93 @@
+{
+  "Comment": "Shaadi Seating Solver pipeline: run scan-hall + parse-guests in parallel, then deterministic solve-seating",
+  "StartAt": "IngestHallAndGuests",
+  "States": {
+    "IngestHallAndGuests": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "ScanHall",
+          "States": {
+            "ScanHall": {
+              "Type": "Task",
+              "Resource": "${ScanHallFunctionArn}",
+              "InputPath": "$.hallInput",
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException"
+                  ],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 2
+                }
+              ],
+              "ResultSelector": {
+                "statusCode.$": "$.statusCode",
+                "venue.$": "States.StringToJson($.body)"
+              },
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "ParseGuests",
+          "States": {
+            "ParseGuests": {
+              "Type": "Task",
+              "Resource": "${ParseGuestsFunctionArn}",
+              "InputPath": "$.guestInput",
+              "Retry": [
+                {
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException"
+                  ],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 2,
+                  "BackoffRate": 2
+                }
+              ],
+              "ResultSelector": {
+                "statusCode.$": "$.statusCode",
+                "parsed.$": "States.StringToJson($.body)"
+              },
+              "End": true
+            }
+          }
+        }
+      ],
+      "ResultPath": "$.ingestion",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "IngestionFailed"
+        }
+      ],
+      "Next": "SolveSeating"
+    },
+    "SolveSeating": {
+      "Type": "Task",
+      "Resource": "${SolveSeatingFunctionArn}",
+      "Parameters": {
+        "action": "solve",
+        "venue.$": "$.ingestion[0].venue",
+        "groups.$": "$.ingestion[1].parsed.groups"
+      },
+      "ResultSelector": {
+        "statusCode.$": "$.statusCode",
+        "seatingPlan.$": "States.StringToJson($.body)"
+      },
+      "End": true
+    },
+    "IngestionFailed": {
+      "Type": "Fail",
+      "Error": "IngestionError",
+      "Cause": "Either scan-hall or parse-guests failed (check AWS Bedrock credentials/model access or pass useSample: true)."
+    }
+  }
+}
