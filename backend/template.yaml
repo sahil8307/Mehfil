@@ -1,139 +1,303 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Transform: AWS::Serverless-2016-10-31
-Description: Shaadi Seating Solver — Winter Hacks AWS Serverless Backend (3 Lambdas + Function URLs + Step Functions)
+Description: Mehfil — AWS Serverless Backend (3 Node.js 20 Lambdas, Function URLs, Step Functions) in ap-southeast-2
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
 
 Parameters:
   BedrockModelId:
     Type: String
-    Default: amazon.nova-lite-v1:0
-    Description: Amazon Bedrock multimodal model ID used ONLY by scan-hall and parse-guests
-
-Globals:
-  Function:
-    Runtime: nodejs20.x
-    Timeout: 30
-    MemorySize: 512
-    Environment:
-      Variables:
-        BEDROCK_MODEL_ID: !Ref BedrockModelId
+    Default: apac.amazon.nova-lite-v1:0
+    Description: Amazon Bedrock inference profile/model ID used only for scan-hall and parse-guests
+  ArtifactBucket:
+    Type: String
+    Description: S3 bucket in ap-southeast-2 containing the esbuild Lambda zips and ASL file
+  ScanHallS3Key:
+    Type: String
+    Default: artifacts/scanHall.zip
+  ParseGuestsS3Key:
+    Type: String
+    Default: artifacts/parseGuests.zip
+  SolveSeatingS3Key:
+    Type: String
+    Default: artifacts/solveSeating.zip
+  StateMachineS3Key:
+    Type: String
+    Default: artifacts/step-function.asl.json
 
 Resources:
-  ScanHallFunction:
-    Type: AWS::Serverless::Function
-    Properties:
-      FunctionName: shaadi-scan-hall
-      CodeUri: .
-      Handler: handlers/scanHall.handler
-      Policies:
-        - Statement:
-            - Sid: AllowBedrockVisionScanHall
-              Effect: Allow
-              Action:
-                - bedrock:InvokeModel
-              Resource: '*'
-      FunctionUrlConfig:
-        AuthType: NONE
-        Cors:
-          AllowOrigins:
-            - '*'
-          AllowMethods:
-            - POST
-            - OPTIONS
-          AllowHeaders:
-            - content-type
+  ScanHallRole:
+    Type: AWS::IAM::Role
     Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: false
-        EntryPoints:
-          - handlers/scanHall.ts
+      com.aws.cloudformation.Context:
+        why: Least-privilege execution role for Mehfil scan-hall Lambda to log and call Bedrock Nova Lite
+        must: Only grant bedrock:InvokeModel and basic CloudWatch Logs
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: BedrockInvokeScanHall
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                Resource:
+                  - arn:aws:bedrock:*::foundation-model/*
+                  - arn:aws:bedrock:*:*:inference-profile/*
+
+  ParseGuestsRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Least-privilege execution role for Mehfil parse-guests Lambda to log and call Bedrock Nova Lite
+        must: Only grant bedrock:InvokeModel and basic CloudWatch Logs
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: BedrockInvokeParseGuests
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                Resource:
+                  - arn:aws:bedrock:*::foundation-model/*
+                  - arn:aws:bedrock:*:*:inference-profile/*
+
+  SolveSeatingRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Zero-AI execution role for deterministic seating solver Lambda
+        must: Have no Bedrock or data-plane permissions
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+  ScanHallFunction:
+    Type: AWS::Lambda::Function
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Vision Lambda mapping uploaded wedding hall sketches to normalized coordinates
+        must: Keep Timeout >= 30s for Bedrock Vision inference
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-scan-hall'
+      Runtime: nodejs20.x
+      Handler: index.handler
+      Role: !GetAtt ScanHallRole.Arn
+      Timeout: 30
+      MemorySize: 512
+      Code:
+        S3Bucket: !Ref ArtifactBucket
+        S3Key: !Ref ScanHallS3Key
+      Environment:
+        Variables:
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
 
   ParseGuestsFunction:
-    Type: AWS::Serverless::Function
-    Properties:
-      FunctionName: shaadi-parse-guests
-      CodeUri: .
-      Handler: handlers/parseGuests.handler
-      Policies:
-        - Statement:
-            - Sid: AllowBedrockVisionParseGuests
-              Effect: Allow
-              Action:
-                - bedrock:InvokeModel
-              Resource: '*'
-      FunctionUrlConfig:
-        AuthType: NONE
-        Cors:
-          AllowOrigins:
-            - '*'
-          AllowMethods:
-            - POST
-            - OPTIONS
-          AllowHeaders:
-            - content-type
+    Type: AWS::Lambda::Function
     Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: false
-        EntryPoints:
-          - handlers/parseGuests.ts
+      com.aws.cloudformation.Context:
+        why: Vision and voice Lambda extracting guest groups and rivalries
+        must: Keep Timeout >= 30s for Bedrock inference
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-parse-guests'
+      Runtime: nodejs20.x
+      Handler: index.handler
+      Role: !GetAtt ParseGuestsRole.Arn
+      Timeout: 30
+      MemorySize: 512
+      Code:
+        S3Bucket: !Ref ArtifactBucket
+        S3Key: !Ref ParseGuestsS3Key
+      Environment:
+        Variables:
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
 
   SolveSeatingFunction:
-    Type: AWS::Serverless::Function
-    Properties:
-      FunctionName: shaadi-solve-seating
-      CodeUri: .
-      Handler: handlers/solveSeating.handler
-      FunctionUrlConfig:
-        AuthType: NONE
-        Cors:
-          AllowOrigins:
-            - '*'
-          AllowMethods:
-            - POST
-            - OPTIONS
-          AllowHeaders:
-            - content-type
+    Type: AWS::Lambda::Function
     Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: false
-        EntryPoints:
-          - handlers/solveSeating.ts
-
-  ShaadiSeatingPipeline:
-    Type: AWS::Serverless::StateMachine
+      com.aws.cloudformation.Context:
+        why: Deterministic seating, RSVP diff, and diplomatic shift advisor Lambda
+        must: Use zero LLM calls
     Properties:
-      Name: shaadi-seating-pipeline
-      DefinitionUri: step-function.asl.json
+      FunctionName: !Sub '${AWS::StackName}-solve-seating'
+      Runtime: nodejs20.x
+      Handler: index.handler
+      Role: !GetAtt SolveSeatingRole.Arn
+      Timeout: 30
+      MemorySize: 512
+      Code:
+        S3Bucket: !Ref ArtifactBucket
+        S3Key: !Ref SolveSeatingS3Key
+
+  ScanHallUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt ScanHallFunction.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins:
+          - '*'
+        AllowMethods:
+          - POST
+        AllowHeaders:
+          - content-type
+
+  ScanHallUrlPerm:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ScanHallFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
+  ScanHallInvokePerm:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ScanHallFunction
+      Action: lambda:InvokeFunction
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+
+  ParseGuestsUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt ParseGuestsFunction.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins:
+          - '*'
+        AllowMethods:
+          - POST
+        AllowHeaders:
+          - content-type
+
+  ParseGuestsUrlPerm:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ParseGuestsFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
+  ParseGuestsInvokePerm:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ParseGuestsFunction
+      Action: lambda:InvokeFunction
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+
+  SolveSeatingUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt SolveSeatingFunction.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins:
+          - '*'
+        AllowMethods:
+          - POST
+        AllowHeaders:
+          - content-type
+
+  SolveSeatingUrlPerm:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SolveSeatingFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
+  SolveSeatingInvokePerm:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SolveSeatingFunction
+      Action: lambda:InvokeFunction
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+
+  StepFunctionsRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Scoped Step Functions role invoking only the three Mehfil Lambda functions
+        must: Restrict lambda:InvokeFunction to exact function ARNs
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: states.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: InvokeMehfilLambdas
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - lambda:InvokeFunction
+                Resource:
+                  - !GetAtt ScanHallFunction.Arn
+                  - !GetAtt ParseGuestsFunction.Arn
+                  - !GetAtt SolveSeatingFunction.Arn
+
+  MehfilSeatingPipeline:
+    Type: AWS::StepFunctions::StateMachine
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Parallel ingestion of hall + guests followed by deterministic seating solve
+        must: Deploy in ap-southeast-2 alongside Lambdas
+    Properties:
+      StateMachineName: !Sub '${AWS::StackName}-pipeline'
+      RoleArn: !GetAtt StepFunctionsRole.Arn
+      DefinitionS3Location:
+        Bucket: !Ref ArtifactBucket
+        Key: !Ref StateMachineS3Key
       DefinitionSubstitutions:
         ScanHallFunctionArn: !GetAtt ScanHallFunction.Arn
         ParseGuestsFunctionArn: !GetAtt ParseGuestsFunction.Arn
         SolveSeatingFunctionArn: !GetAtt SolveSeatingFunction.Arn
-      Policies:
-        - LambdaInvokePolicy:
-            FunctionName: !Ref ScanHallFunction
-        - LambdaInvokePolicy:
-            FunctionName: !Ref ParseGuestsFunction
-        - LambdaInvokePolicy:
-            FunctionName: !Ref SolveSeatingFunction
 
 Outputs:
   ScanHallFunctionUrl:
-    Description: Lambda Function URL for scan-hall (set as VITE_API_SCAN_HALL_URL)
-    Value: !GetAtt ScanHallFunctionUrl.FunctionUrl
+    Description: Lambda Function URL for scan-hall (VITE_API_SCAN_HALL_URL)
+    Value: !GetAtt ScanHallUrl.FunctionUrl
   ParseGuestsFunctionUrl:
-    Description: Lambda Function URL for parse-guests (set as VITE_API_PARSE_GUESTS_URL)
-    Value: !GetAtt ParseGuestsFunctionUrl.FunctionUrl
+    Description: Lambda Function URL for parse-guests (VITE_API_PARSE_GUESTS_URL)
+    Value: !GetAtt ParseGuestsUrl.FunctionUrl
   SolveSeatingFunctionUrl:
-    Description: Lambda Function URL for solve-seating (set as VITE_API_SOLVE_URL)
-    Value: !GetAtt SolveSeatingFunctionUrl.FunctionUrl
+    Description: Lambda Function URL for solve-seating (VITE_API_SOLVE_URL)
+    Value: !GetAtt SolveSeatingUrl.FunctionUrl
   StateMachineArn:
-    Description: AWS Step Functions state machine ARN orchestrating scan-hall + parse-guests -> solve-seating
-    Value: !Ref ShaadiSeatingPipeline
+    Description: Step Functions state machine ARN
+    Value: !Ref MehfilSeatingPipeline

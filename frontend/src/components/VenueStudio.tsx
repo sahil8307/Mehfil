@@ -75,31 +75,24 @@ export function VenueStudio({
         imageBase64 = converted.base64;
         mimeType = converted.mimeType;
       }
-      const next = await apiScanHall({
-        imageBase64,
-        mimeType,
-        useSample,
-      });
+      const next = await apiScanHall({ imageBase64, mimeType, useSample });
       onUpdateVenue(next);
       showToast(
         next.sourceMode === 'bedrock'
-          ? 'Mapped via Amazon Bedrock Vision.'
-          : 'Loaded sample winter hall template.'
+          ? 'Mapped live via Amazon Bedrock Vision.'
+          : 'Loaded Sample Winter Hall.'
       );
     } catch (err) {
-      const message =
-        err instanceof ApiError
-          ? err.message
-          : (err as Error).message || 'Live hall scan failed.';
-      setScanError(message);
+      setScanError(
+        err instanceof ApiError ? err.message : (err as Error).message || 'Live hall scan failed.'
+      );
     } finally {
       setScanning(false);
     }
   };
 
   const handleAddHeaterClick = () => {
-    const added = onAddHeater();
-    if (!added) {
+    if (!onAddHeater()) {
       showToast('Max 4 heaters reached — drag existing heaters or delete one first.');
     }
   };
@@ -107,49 +100,48 @@ export function VenueStudio({
   const landmarkDotColor = (type: VenueMap['landmarks'][number]['type']) => {
     switch (type) {
       case 'heater':
-        return 'bg-[#E5A93C]';
+        return 'bg-[#F5CD6B]';
       case 'gate':
-        return 'bg-[#4BA3E3]';
+        return 'bg-[#BDD8EC]';
       case 'stage_dj':
-        return 'bg-[#9D6CE8]';
+        return 'bg-[#F9B08E]';
       case 'washroom':
-        return 'bg-[#34C78D]';
+        return 'bg-[#C5E8D5]';
       case 'food':
-        return 'bg-[#E5A93C]/70';
+        return 'bg-[#FCDAC4]';
     }
   };
 
   return (
-    <div className="grid h-full min-h-0 w-full grid-cols-1 gap-3 overflow-hidden p-3 md:grid-cols-[340px_1fr]">
-      {/* Left Sidebar — scrollable body + sticky bottom CTA */}
+    <div className="grid h-full min-h-0 w-full grid-cols-1 gap-3.5 overflow-hidden p-3.5 md:grid-cols-[340px_1fr]">
+      {/* Left Stationery Panel */}
       <aside className="studio-panel flex min-h-0 flex-col overflow-hidden rounded-xl">
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
-          {/* Header row */}
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h1 className="text-[15px] font-semibold tracking-tight text-slate-50">
+              <h1 className="text-[15px] font-bold tracking-tight text-[#1C1917]">
                 Venue Studio
               </h1>
-              <p className="mt-0.5 text-[12px] text-slate-400">
-                Map drafts, heaters, DJ noise &amp; ramps.
+              <p className="mt-0.5 text-[12px] text-[#57534E]">
+                Map drafts, heaters, stage &amp; ramps.
               </p>
             </div>
             <span
-              className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-medium ${
+              className={`shrink-0 rounded-md border border-[#1C1917] px-2 py-0.5 text-[10px] font-bold ${
                 venue.sourceMode === 'bedrock'
-                  ? 'border-[#34C78D]/40 bg-[#34C78D]/10 text-[#34C78D]'
-                  : 'border-line bg-[#1A202B] text-slate-300'
+                  ? 'bg-[#C4DFB2] text-[#1C1917]'
+                  : 'bg-[#F5EFE6] text-[#44403C]'
               }`}
             >
               {venue.sourceMode === 'bedrock'
                 ? 'Bedrock Live'
                 : venue.tables.length === 0
-                  ? 'Ready to Scan'
-                  : 'Sample Template'}
+                  ? 'Ready'
+                  : 'Sample'}
             </span>
           </div>
 
-          {/* Sleek Upload / Preview Card */}
+          {/* Upload Card */}
           <div className="space-y-2">
             <input
               ref={fileInputRef}
@@ -159,19 +151,15 @@ export function VenueStudio({
               onChange={(e) => handleFilePicked(e.target.files?.[0])}
             />
             {previewUrl ? (
-              <div className="group relative aspect-video w-full overflow-hidden rounded-lg border border-line bg-[#0D1015]">
-                <img
-                  src={previewUrl}
-                  alt="Uploaded hall photo"
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-[#0D1015]/95 via-[#0D1015]/70 to-transparent px-2.5 pb-2 pt-5">
-                  <span className="truncate text-[11px] font-medium text-slate-100">
+              <div className="group relative aspect-video w-full overflow-hidden rounded-lg border-[1.5px] border-[#1C1917] bg-[#F5EFE6] shadow-[2px_2px_0px_#1C1917]">
+                <img src={previewUrl} alt="Uploaded hall" className="h-full w-full object-cover" />
+                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-[#FFFDF9]/95 px-2.5 py-1.5 border-t border-[#1C1917]">
+                  <span className="truncate text-[11px] font-semibold text-[#1C1917]">
                     {selectedFile?.name}
                   </span>
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    className="shrink-0 rounded-md border border-slate-600/80 bg-[#1A202B]/90 px-2 py-0.5 text-[10px] font-medium text-slate-100 hover:bg-[#232B38]"
+                    className="shrink-0 rounded border border-[#1C1917] bg-[#F5CD6B] px-2 py-0.5 text-[10px] font-bold text-[#1C1917]"
                   >
                     Replace
                   </button>
@@ -186,15 +174,15 @@ export function VenueStudio({
                   handleFilePicked(e.dataTransfer.files?.[0]);
                 }}
                 onClick={() => fileInputRef.current?.click()}
-                className="flex aspect-video w-full flex-col items-center justify-center rounded-lg border border-dashed border-[#2F3847] bg-[#0D1015] px-4 text-center transition hover:border-[#E5A93C]/55 hover:bg-[#161B24]"
+                className="flex aspect-video w-full flex-col items-center justify-center rounded-xl border-[1.5px] border-dashed border-[#1C1917] bg-[#FAF5EE] px-4 text-center transition hover:bg-[#FCE8DC]"
               >
-                <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-[#1A202B] text-[#E5A93C]">
+                <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-lg border-[1.5px] border-[#1C1917] bg-[#F5CD6B] text-[#1C1917]">
                   <Camera className="h-4 w-4" />
                 </div>
-                <div className="text-[12px] font-medium text-slate-200">
+                <div className="text-[12px] font-bold text-[#1C1917]">
                   Upload Hall Photo or Sketch
                 </div>
-                <div className="mt-0.5 text-[11px] text-slate-500">
+                <div className="mt-0.5 text-[11px] text-[#78716C]">
                   PNG, JPG, WebP, AVIF · drag &amp; drop
                 </div>
               </button>
@@ -204,7 +192,7 @@ export function VenueStudio({
               <button
                 onClick={() => handleScan(false)}
                 disabled={scanning}
-                className="flex items-center justify-center gap-1.5 rounded-lg bg-[#E5A93C] px-2.5 py-2 text-[12px] font-semibold text-[#0D1015] transition hover:brightness-110 disabled:opacity-60"
+                className="neo-btn flex items-center justify-center gap-1.5 rounded-lg bg-[#F5CD6B] px-2.5 py-2 text-[12px] font-bold text-[#1C1917] disabled:opacity-60"
               >
                 {scanning && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Scan Hall
@@ -215,22 +203,22 @@ export function VenueStudio({
                   setSelectedFile(null);
                   setPreviewUrl(null);
                   setScanError(null);
-                  showToast('Hall reset to default winter layout.');
+                  showToast('Loaded Sample Winter Hall.');
                 }}
-                className="flex items-center justify-center gap-1.5 rounded-lg border border-line bg-[#1A202B] px-2.5 py-2 text-[12px] font-medium text-slate-200 transition hover:bg-[#232B38]"
+                className="neo-btn flex items-center justify-center gap-1.5 rounded-lg bg-[#FFFDF9] px-2.5 py-2 text-[12px] font-semibold text-[#1C1917]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Reset Hall
+                Sample Hall
               </button>
             </div>
 
             {scanError && (
-              <div className="flex flex-col gap-1.5 rounded-lg border border-[#F05252]/40 bg-[#F05252]/10 p-2.5 text-[11px] text-red-200">
+              <div className="flex flex-col gap-1.5 rounded-lg border-[1.5px] border-[#DC2626] bg-[#FEE2E2] p-2.5 text-[11px] font-medium text-[#7F1D1D]">
                 <span>{scanError}</span>
                 <button
                   type="button"
                   onClick={() => handleScan(true)}
-                  className="self-start rounded border border-[#E5A93C]/40 bg-[#E5A93C]/15 px-2 py-0.5 text-[10px] font-medium text-[#E5A93C] hover:bg-[#E5A93C]/25"
+                  className="self-start rounded border border-[#1C1917] bg-[#F5CD6B] px-2 py-0.5 text-[10px] font-bold text-[#1C1917]"
                 >
                   Use Sample Instead
                 </button>
@@ -238,67 +226,57 @@ export function VenueStudio({
             )}
           </div>
 
-          {/* Crisp 2×2 KPI Strip (min-h-[60px], tabular-nums, zero clipping) */}
+          {/* 2×2 Pastel Zone Summary */}
           <div className="space-y-2">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#57534E]">
               Live Zone Summary
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <div className="studio-card flex min-h-[60px] flex-col justify-between rounded-lg px-3 py-2">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#E5A93C]">
-                  <Flame className="h-3.5 w-3.5 shrink-0" />
-                  <span>Warm Zone</span>
+              <div className="flex min-h-[60px] flex-col justify-between rounded-lg border-[1.5px] border-[#1C1917] bg-[#FCEBC0] px-3 py-2 shadow-[2px_2px_0px_#1C1917]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#78350F]">
+                  <Flame className="h-3.5 w-3.5 shrink-0" /> Warm Zone
                 </div>
-                <div className="text-[18px] font-semibold leading-tight tabular-nums text-slate-50">
-                  {warmCount}{' '}
-                  <span className="text-[11px] font-normal text-slate-400">tables</span>
+                <div className="text-[18px] font-extrabold leading-tight tabular-nums text-[#1C1917]">
+                  {warmCount} <span className="text-[10.5px] font-semibold text-[#57534E]">tables</span>
                 </div>
               </div>
-              <div className="studio-card flex min-h-[60px] flex-col justify-between rounded-lg px-3 py-2">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#4BA3E3]">
-                  <Wind className="h-3.5 w-3.5 shrink-0" />
-                  <span>Cold Draft</span>
+              <div className="flex min-h-[60px] flex-col justify-between rounded-lg border-[1.5px] border-[#1C1917] bg-[#D9EBFA] px-3 py-2 shadow-[2px_2px_0px_#1C1917]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#1E40AF]">
+                  <Wind className="h-3.5 w-3.5 shrink-0" /> Cold Draft
                 </div>
-                <div className="text-[18px] font-semibold leading-tight tabular-nums text-slate-50">
-                  {draftCount}{' '}
-                  <span className="text-[11px] font-normal text-slate-400">tables</span>
+                <div className="text-[18px] font-extrabold leading-tight tabular-nums text-[#1C1917]">
+                  {draftCount} <span className="text-[10.5px] font-semibold text-[#57534E]">tables</span>
                 </div>
               </div>
-              <div className="studio-card flex min-h-[60px] flex-col justify-between rounded-lg px-3 py-2">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#9D6CE8]">
-                  <Volume2 className="h-3.5 w-3.5 shrink-0" />
-                  <span>DJ Noise</span>
+              <div className="flex min-h-[60px] flex-col justify-between rounded-lg border-[1.5px] border-[#1C1917] bg-[#E7D6F2] px-3 py-2 shadow-[2px_2px_0px_#1C1917]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#6B21A8]">
+                  <Volume2 className="h-3.5 w-3.5 shrink-0" /> DJ Noise
                 </div>
-                <div className="text-[18px] font-semibold leading-tight tabular-nums text-slate-50">
-                  {loudCount}{' '}
-                  <span className="text-[11px] font-normal text-slate-400">tables</span>
+                <div className="text-[18px] font-extrabold leading-tight tabular-nums text-[#1C1917]">
+                  {loudCount} <span className="text-[10.5px] font-semibold text-[#57534E]">tables</span>
                 </div>
               </div>
-              <div className="studio-card flex min-h-[60px] flex-col justify-between rounded-lg px-3 py-2">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#34C78D]">
-                  <MapPin className="h-3.5 w-3.5 shrink-0" />
-                  <span>Wheelchair</span>
+              <div className="flex min-h-[60px] flex-col justify-between rounded-lg border-[1.5px] border-[#1C1917] bg-[#D4ECD0] px-3 py-2 shadow-[2px_2px_0px_#1C1917]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#166534]">
+                  <MapPin className="h-3.5 w-3.5 shrink-0" /> Wheelchair
                 </div>
-                <div className="text-[18px] font-semibold leading-tight tabular-nums text-slate-50">
-                  {wcCount}{' '}
-                  <span className="text-[11px] font-normal text-slate-400">tables</span>
+                <div className="text-[18px] font-extrabold leading-tight tabular-nums text-[#1C1917]">
+                  {wcCount} <span className="text-[10.5px] font-semibold text-[#57534E]">tables</span>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Quick Hall Controls */}
-          <div className="space-y-2 border-t border-line pt-3">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+          {/* Hall Tools */}
+          <div className="space-y-2 border-t border-[#E5DDD2] pt-3">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#57534E]">
               Tools
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={handleAddHeaterClick}
-                className={`flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-[12px] font-medium transition ${
-                  heaterCount >= 4
-                    ? 'border-line bg-[#1A202B] text-slate-500'
-                    : 'border-[#E5A93C]/35 bg-[#E5A93C]/10 text-[#E5A93C] hover:bg-[#E5A93C]/20'
+                className={`neo-btn flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-[12px] font-semibold text-[#1C1917] ${
+                  heaterCount >= 4 ? 'bg-[#ECEAE2] opacity-60' : 'bg-[#FCEBC0]'
                 }`}
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -306,10 +284,8 @@ export function VenueStudio({
               </button>
               <button
                 onClick={() => setWheelchairMode((v) => !v)}
-                className={`flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-[12px] font-medium transition ${
-                  wheelchairMode
-                    ? 'border-[#4BA3E3]/60 bg-[#4BA3E3]/15 text-[#7DD3FC]'
-                    : 'border-line bg-[#1A202B] text-slate-200 hover:bg-[#232B38]'
+                className={`neo-btn flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-[12px] font-semibold text-[#1C1917] ${
+                  wheelchairMode ? 'bg-[#BDD8EC]' : 'bg-[#FFFDF9]'
                 }`}
               >
                 <span>♿</span>
@@ -318,42 +294,45 @@ export function VenueStudio({
             </div>
           </div>
 
-          {/* Landmarks List with Delete (X) */}
-          <div className="space-y-1.5 border-t border-line pt-3">
-            <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-slate-400">
+          {/* Landmarks List */}
+          <div className="space-y-1.5 border-t border-[#E5DDD2] pt-3">
+            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#57534E]">
               <span>Landmarks ({venue.landmarks.length})</span>
               <button
                 onClick={onResetHall}
-                className="inline-flex items-center gap-1 text-[10px] normal-case text-slate-400 hover:text-slate-200"
-                title="Reset hall landmarks"
+                className="inline-flex items-center gap-1 text-[10px] font-semibold normal-case text-[#57534E] hover:text-[#1C1917]"
               >
                 <RotateCcw className="h-3 w-3" /> Reset
               </button>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               {venue.landmarks.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-line px-2.5 py-2 text-[11px] text-slate-500">
+                <div className="rounded-lg border border-dashed border-[#A8A29E] px-2.5 py-2 text-[11px] text-[#78716C]">
                   No landmarks mapped yet.
                 </div>
               ) : (
                 venue.landmarks.map((lm) => (
                   <div
                     key={lm.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-line/80 bg-[#1A202B]/70 px-2.5 py-1.5"
+                    className="flex items-center justify-between gap-2 rounded-lg border-[1.2px] border-[#1C1917] bg-[#FAF6EF] px-2.5 py-1.5"
                   >
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className={`h-2 w-2 shrink-0 rounded-full ${landmarkDotColor(lm.type)}`} />
-                      <span className="truncate text-[12px] text-slate-200">
+                      <span
+                        className={`h-2.5 w-2.5 shrink-0 rounded-full border border-[#1C1917] ${landmarkDotColor(
+                          lm.type
+                        )}`}
+                      />
+                      <span className="truncate text-[12px] font-medium text-[#1C1917]">
                         {lm.label.split('(')[0].trim()}
                       </span>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <span className="font-mono text-[10px] tabular-nums text-slate-500">
+                      <span className="font-mono text-[10px] tabular-nums text-[#78716C]">
                         {Math.round(lm.x)},{Math.round(lm.y)}
                       </span>
                       <button
                         onClick={() => onDeleteLandmark(lm.id)}
-                        className="rounded p-0.5 text-slate-500 transition hover:bg-[#F05252]/15 hover:text-[#F05252]"
+                        className="rounded p-0.5 text-[#78716C] hover:bg-[#FEE2E2] hover:text-[#B91C1C]"
                         title={`Remove ${lm.label}`}
                       >
                         <X className="h-3.5 w-3.5" />
@@ -366,16 +345,16 @@ export function VenueStudio({
           </div>
         </div>
 
-        {/* Sticky Bottom Primary CTA */}
-        <div className="shrink-0 border-t border-line bg-[#13171F] p-3">
+        {/* Sticky Bottom CTA */}
+        <div className="shrink-0 border-t-[1.5px] border-[#1C1917] bg-[#FAF5EE] p-3">
           {toast && (
-            <div className="mb-2 rounded-lg border border-line bg-[#1A202B] px-2.5 py-1.5 text-[11px] text-slate-200">
+            <div className="mb-2 rounded-lg border border-[#1C1917] bg-[#FFFDF9] px-2.5 py-1.5 text-[11px] font-medium text-[#1C1917]">
               {toast}
             </div>
           )}
           <button
             onClick={onNext}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#34C78D] px-4 py-2.5 text-[13px] font-semibold text-[#0D1015] transition hover:brightness-110"
+            className="neo-btn flex w-full items-center justify-center gap-2 rounded-lg bg-[#C4DFB2] px-4 py-2.5 text-[13px] font-bold text-[#1C1917]"
           >
             Next: Add Guests
             <ArrowRight className="h-4 w-4" />
@@ -383,89 +362,93 @@ export function VenueStudio({
         </div>
       </aside>
 
-      {/* Right Full-Height Blueprint Canvas */}
-      <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden">
-        <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-line bg-[#13171F] px-3.5 py-2">
+      {/* Right Canvas */}
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-hidden">
+        <div className="studio-panel flex shrink-0 items-center justify-between gap-3 rounded-xl px-4 py-2">
           <div className="min-w-0">
-            <h2 className="truncate text-[13px] font-semibold text-slate-100">{venue.name}</h2>
-            <p className="text-[11px] tabular-nums text-slate-400">
+            <h2 className="truncate text-[14px] font-bold text-[#1C1917]">{venue.name}</h2>
+            <p className="text-[11px] font-medium tabular-nums text-[#78716C]">
               {venue.tables.length} tables · {venue.tables.reduce((s, t) => s + t.capacity, 0)} seats
             </p>
           </div>
           {wheelchairMode && (
-            <span className="shrink-0 rounded-full border border-[#4BA3E3]/45 bg-[#4BA3E3]/15 px-2.5 py-1 text-[11px] font-medium text-[#7DD3FC]">
-              Paint mode: click tables to toggle ♿
+            <span className="shrink-0 rounded-full border border-[#1C1917] bg-[#BDD8EC] px-2.5 py-1 text-[11px] font-bold text-[#1C1917]">
+              Tap tables to toggle ♿
             </span>
           )}
         </div>
         <div className="relative min-h-0 flex-1">
           {venue.tables.length === 0 && (
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-xl border border-line bg-[#0B0E14]/94 p-6 text-center backdrop-blur-sm">
-              {/* Subtle architectural courtyard vignette preview */}
-              <svg
-                width="260"
-                height="156"
-                viewBox="0 0 260 156"
-                className="mb-4 opacity-90"
-                fill="none"
-              >
-                <rect x="14" y="14" width="232" height="128" rx="8" stroke="#2B3442" strokeWidth="1.5" />
-                <rect x="86" y="11" width="88" height="16" rx="4" fill="#221933" stroke="#9D6CE8" strokeWidth="1.1" />
-                <rect x="116" y="34" width="28" height="98" rx="2" fill="#4A1A28" fillOpacity="0.3" stroke="#E5A93C" strokeOpacity="0.28" strokeWidth="0.8" />
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-xl border-[1.5px] border-[#1C1917] bg-[#FBF7F1]/92 p-6 text-center shadow-[3px_3px_0px_#1C1917]">
+              {/* Cute Neo-Brutalist Preview Vignette matching the uploaded screenshot */}
+              <svg width="260" height="145" viewBox="0 0 260 145" className="mb-4" fill="none">
+                <rect x="88" y="16" width="84" height="28" rx="4" fill="#1C1917" transform="translate(2.5 2.5)" />
+                <rect x="88" y="16" width="84" height="28" rx="4" fill="#F9B08E" stroke="#1C1917" strokeWidth="1.6" />
+                <text x="130" y="34" textAnchor="middle" fill="#1C1917" fontSize="9.5" fontWeight="700">Head Table</text>
+                <circle cx="110" cy="11" r="6" fill="#FCE8A6" stroke="#1C1917" strokeWidth="1.2" />
+                <circle cx="150" cy="11" r="6" fill="#FAD8C5" stroke="#1C1917" strokeWidth="1.2" />
+
+                <rect x="108" y="64" width="44" height="30" rx="3" fill="#FFFFFF" stroke="#1C1917" strokeWidth="1.3" />
+                <text x="130" y="82" textAnchor="middle" fill="#1C1917" fontSize="6.5" fontWeight="700">Dance ✦</text>
+
                 {[
-                  [56, 56], [88, 56], [172, 56], [204, 56],
-                  [56, 98], [88, 98], [172, 98], [204, 98],
-                ].map(([cx, cy], i) => (
-                  <g key={i}>
-                    <circle cx={cx} cy={cy} r="10" fill={i < 2 || (i >= 4 && i < 6) ? '#231C11' : '#161D28'} stroke={i < 2 || (i >= 4 && i < 6) ? '#E5A93C' : '#3C485B'} strokeWidth="1.1" />
-                    {[0, 1, 2, 3, 4, 5, 6, 7].map((c) => {
-                      const a = (c / 8) * Math.PI * 2;
+                  { cx: 60, cy: 96, fill: '#C4DFB2', lbl: 'T1' },
+                  { cx: 200, cy: 96, fill: '#CEB5DF', lbl: 'T2' },
+                  { cx: 130, cy: 120, fill: '#F5CD6B', lbl: 'T3' },
+                ].map((tb) => (
+                  <g key={tb.lbl}>
+                    <circle cx={tb.cx + 2} cy={tb.cy + 2} r="17" fill="#1C1917" />
+                    <circle cx={tb.cx} cy={tb.cy} r="17" fill={tb.fill} stroke="#1C1917" strokeWidth="1.5" />
+                    <text x={tb.cx} y={tb.cy + 3.5} textAnchor="middle" fill="#1C1917" fontSize="9" fontWeight="700">{tb.lbl}</text>
+                    {[0, 1, 2, 3, 4, 5, 6, 7].map((ci) => {
+                      const a = (ci / 8) * Math.PI * 2;
+                      const filled = ci < 2;
                       return (
                         <circle
-                          key={c}
-                          cx={cx + Math.cos(a) * 13.5}
-                          cy={cy + Math.sin(a) * 13.5}
-                          r="1.3"
-                          fill="#475569"
+                          key={ci}
+                          cx={tb.cx + Math.cos(a) * 23}
+                          cy={tb.cy + Math.sin(a) * 23}
+                          r="4"
+                          fill={filled ? '#FCE8A6' : '#FBF7F1'}
+                          stroke="#1C1917"
+                          strokeWidth="1"
+                          strokeDasharray={filled ? undefined : '2 1.5'}
                         />
                       );
                     })}
                   </g>
                 ))}
-                <circle cx="72" cy="77" r="24" fill="#E5A93C" fillOpacity="0.08" stroke="#E5A93C" strokeOpacity="0.4" strokeDasharray="3 3" />
-                <circle cx="72" cy="77" r="4" fill="#E5A93C" />
-                <path d="M130 142 L130 112" stroke="#4BA3E3" strokeOpacity="0.7" strokeWidth="1.3" strokeDasharray="3 3" />
-                <circle cx="130" cy="142" r="22" fill="#4BA3E3" fillOpacity="0.06" stroke="#4BA3E3" strokeOpacity="0.35" strokeDasharray="3 3" />
               </svg>
 
-              <h3 className="text-[16px] font-semibold tracking-tight text-slate-50">
-                Scan Your Live Wedding Venue
+              <h3 className="text-[17px] font-bold tracking-tight text-[#1C1917]">
+                Scan Your Live Wedding Hall
               </h3>
-              <p className="mt-1 max-w-md text-[12px] leading-relaxed text-slate-400">
-                Upload a hall photo, banquet blueprint, or hand-drawn sketch on the left and click{' '}
-                <strong className="text-slate-200">Scan Hall</strong>. Amazon Bedrock Vision maps the mandap, heaters, cold drafts, ramps &amp; seating live.
+              <p className="mt-1 max-w-md text-[12px] leading-relaxed text-[#57534E]">
+                Upload a hall photo or sketch on the left and click{' '}
+                <strong className="text-[#1C1917]">Scan Hall</strong> to map the Head Table, heaters,
+                drafts, ramps &amp; seating live via Amazon Bedrock.
               </p>
 
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[10.5px] font-medium">
-                <span className="rounded-full border border-[#E5A93C]/30 bg-[#E5A93C]/10 px-2.5 py-1 text-[#FDE68A]">
-                  1. Upload Photo or Sketch
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[10.5px] font-bold text-[#1C1917]">
+                <span className="rounded-full border border-[#1C1917] bg-[#FCEBC0] px-2.5 py-1">
+                  1. Upload Photo
                 </span>
-                <span className="text-slate-600">→</span>
-                <span className="rounded-full border border-[#4BA3E3]/30 bg-[#4BA3E3]/10 px-2.5 py-1 text-[#BAE6FD]">
-                  2. Bedrock Maps Landmarks
+                <span>→</span>
+                <span className="rounded-full border border-[#1C1917] bg-[#D9EBFA] px-2.5 py-1">
+                  2. Bedrock Maps Zones
                 </span>
-                <span className="text-slate-600">→</span>
-                <span className="rounded-full border border-[#34C78D]/30 bg-[#34C78D]/10 px-2.5 py-1 text-[#A7F3D0]">
-                  3. Solve Seating Live
+                <span>→</span>
+                <span className="rounded-full border border-[#1C1917] bg-[#C4DFB2] px-2.5 py-1">
+                  3. Solve Seating
                 </span>
               </div>
 
               <button
                 type="button"
                 onClick={() => handleScan(true)}
-                className="mt-5 rounded-lg border border-line bg-[#1A202B] px-3.5 py-2 text-[11.5px] font-medium text-slate-200 transition hover:border-[#E5A93C]/45 hover:bg-[#232B38]"
+                className="neo-btn mt-5 rounded-lg bg-[#F9B08E] px-4 py-2 text-[12px] font-bold text-[#1C1917]"
               >
-                Or preview Sample Winter Hall (40 tables)
+                Preview Sample Winter Hall (40 Tables)
               </button>
             </div>
           )}

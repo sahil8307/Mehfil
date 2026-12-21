@@ -6,8 +6,10 @@ backend/node_modules/
 # Build outputs
 dist/
 frontend/dist/
+.amplify/
 backend/.aws-sam/
 backend/.esbuild-check/
+backend/.dist-zips/
 
 # Local environment secrets
 .env

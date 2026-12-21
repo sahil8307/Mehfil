@@ -28,6 +28,7 @@ import { SeatingHallScreen } from './components/SeatingHallScreen.tsx';
 import type { ChaosMode } from './components/SeatingHallScreen.tsx';
 import { TopNav } from './components/TopNav.tsx';
 import type { StepId } from './components/TopNav.tsx';
+import { CourtyardBackdrop } from './components/CourtyardBackdrop.tsx';
 import { VenueStudio } from './components/VenueStudio.tsx';
 
 const HEATER_CORRIDOR_SLOTS: Array<{ x: number; y: number; label: string }> = [
@@ -345,7 +346,9 @@ export function App() {
   };
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0D1015] text-[#F1F5F9]">
+    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#FAF5EE] text-[#1C1917]">
+      <CourtyardBackdrop />
+      <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
       <TopNav
         activeStep={activeStep}
         onSelectStep={setActiveStep}
@@ -415,6 +418,7 @@ export function App() {
           />
         )}
       </main>
+      </div>
     </div>
   );
 }

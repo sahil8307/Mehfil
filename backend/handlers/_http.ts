@@ -1,9 +1,15 @@
-export const CORS_HEADERS = {
-  'Content-Type': 'application/json',
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'content-type',
-};
+const IS_LAMBDA = Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME);
+
+// When deployed behind an AWS Lambda Function URL, Lambda injects the configured CORS
+// response headers automatically — emitting them again would duplicate Access-Control-Allow-Origin.
+export const CORS_HEADERS: Record<string, string> = IS_LAMBDA
+  ? { 'Content-Type': 'application/json' }
+  : {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'content-type',
+    };
 
 export interface LambdaLikeEvent {
   body?: string | Record<string, unknown> | null;
@@ -51,4 +57,3 @@ export function parseEventBody<T>(event: LambdaLikeEvent): T {
   }
   return event as unknown as T;
 }
-

@@ -1,5 +1,5 @@
 {
-  "Comment": "Shaadi Seating Solver pipeline: run scan-hall + parse-guests in parallel, then deterministic solve-seating",
+  "Comment": "Mehfil pipeline: run scan-hall + parse-guests in parallel, then deterministic solve-seating",
   "StartAt": "IngestHallAndGuests",
   "States": {
     "IngestHallAndGuests": {

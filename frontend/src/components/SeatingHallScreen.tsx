@@ -116,13 +116,27 @@ export function SeatingHallScreen({
 
   const activePlan =
     isChaosView && chaosMode === 'rsvp_diff' && diffReport ? diffReport.proposedPlan : plan;
-
   const activeGroups = activePlan.resolvedGroups ?? resolvedGroups;
   const groupMap = useMemo(() => new Map(activeGroups.map((g) => [g.id, g])), [activeGroups]);
   const selectedTable =
     activePlan.tables.find((t) => t.id === selectedTableId) ?? activePlan.tables[0] ?? null;
-  const selectedAssignment = activePlan.assignments.find((a) => a.groupId === selectedGroupId) ?? null;
+  const selectedAssignment =
+    activePlan.assignments.find((a) => a.groupId === selectedGroupId) ?? null;
   const selectedGroup = selectedGroupId ? groupMap.get(selectedGroupId) ?? null : null;
+
+  const addedRsvpAssign = diffReport
+    ? diffReport.proposedPlan.assignments.find((a) => a.groupId === diffReport.addedGroupId)
+    : undefined;
+  const addedRsvpTable = addedRsvpAssign
+    ? diffReport?.proposedPlan.tables.find((t) => t.id === addedRsvpAssign.tableId)
+    : undefined;
+
+  const selectedTableSeatsUsed = selectedTable
+    ? selectedTable.assignedGroupIds.reduce((s, id) => s + (groupMap.get(id)?.headcount ?? 0), 0)
+    : 0;
+  const selectedTableOpen = selectedTable
+    ? Math.max(0, selectedTable.capacity - selectedTableSeatsUsed)
+    : 0;
 
   const handleCopyReply = async () => {
     if (!shiftEval?.politeGuestReply) return;
@@ -143,31 +157,6 @@ export function SeatingHallScreen({
     }
   };
 
-  const scoreBars = [
-    { label: 'Warmth', val: activePlan.scores.warmth, color: 'bg-[#E5A93C]' },
-    { label: 'Accessibility', val: activePlan.scores.accessibility, color: 'bg-[#4BA3E3]' },
-    { label: 'Quiet Comfort', val: activePlan.scores.quietComfort, color: 'bg-[#9D6CE8]' },
-    {
-      label: 'Zero-Drama',
-      val: activePlan.scores.zeroDrama,
-      color: activePlan.scores.zeroDrama < 100 ? 'bg-[#F05252]' : 'bg-[#34C78D]',
-    },
-  ];
-
-  const addedRsvpAssign = diffReport
-    ? diffReport.proposedPlan.assignments.find((a) => a.groupId === diffReport.addedGroupId)
-    : undefined;
-  const addedRsvpTable = addedRsvpAssign
-    ? diffReport?.proposedPlan.tables.find((t) => t.id === addedRsvpAssign.tableId)
-    : undefined;
-
-  const selectedTableSeatsUsed = selectedTable
-    ? selectedTable.assignedGroupIds.reduce((s, id) => s + (groupMap.get(id)?.headcount ?? 0), 0)
-    : 0;
-  const selectedTableOpen = selectedTable
-    ? Math.max(0, selectedTable.capacity - selectedTableSeatsUsed)
-    : 0;
-
   const handleInspectGrandfather = () => {
     const gp =
       activeGroups.find((g) => g.id === 'g-dadi-dada') ??
@@ -180,22 +169,31 @@ export function SeatingHallScreen({
     setTab('why');
   };
 
+  const scoreBars = [
+    { label: 'Warmth', val: activePlan.scores.warmth, color: 'bg-[#F5CD6B]' },
+    { label: 'Accessibility', val: activePlan.scores.accessibility, color: 'bg-[#BDD8EC]' },
+    { label: 'Quiet Comfort', val: activePlan.scores.quietComfort, color: 'bg-[#CEB5DF]' },
+    {
+      label: 'Zero-Drama',
+      val: activePlan.scores.zeroDrama,
+      color: activePlan.scores.zeroDrama < 100 ? 'bg-[#FCA5A5]' : 'bg-[#C4DFB2]',
+    },
+  ];
+
   if (plan.tables.length === 0 || plan.assignments.length === 0) {
     return (
       <div className="flex h-full w-full items-center justify-center p-6">
-        <div className="studio-panel max-w-md rounded-xl p-6 text-center">
-          <h2 className="text-[16px] font-semibold text-slate-100">
-            No Live Seating Plan Yet
-          </h2>
-          <p className="mt-1.5 text-[12px] text-slate-400">
-            Scan a hall photo in <strong className="text-slate-200">1 Venue</strong> and add guests via diary scan or voice in{' '}
-            <strong className="text-slate-200">2 Guests</strong>, then click Generate Seating Plan.
+        <div className="studio-panel max-w-md rounded-2xl p-6 text-center">
+          <h2 className="text-[16px] font-bold text-[#1C1917]">No Live Seating Plan Yet</h2>
+          <p className="mt-1.5 text-[12px] text-[#57534E]">
+            Scan a hall photo in <strong className="text-[#1C1917]">1 Venue</strong> and add guests
+            in <strong className="text-[#1C1917]">2 Guests</strong>, then click Generate Seating Plan.
           </p>
           <div className="mt-4 flex justify-center gap-2">
             {onGoToVenue && (
               <button
                 onClick={onGoToVenue}
-                className="rounded-lg bg-[#E5A93C] px-3.5 py-2 text-[12px] font-semibold text-[#0D1015] hover:brightness-110"
+                className="neo-btn rounded-lg bg-[#F5CD6B] px-3.5 py-2 text-[12px] font-bold text-[#1C1917]"
               >
                 Go to Venue
               </button>
@@ -203,7 +201,7 @@ export function SeatingHallScreen({
             {onGoToGuests && (
               <button
                 onClick={onGoToGuests}
-                className="rounded-lg border border-line bg-[#1A202B] px-3.5 py-2 text-[12px] font-medium text-slate-200 hover:bg-[#232B38]"
+                className="neo-btn rounded-lg bg-[#C4DFB2] px-3.5 py-2 text-[12px] font-bold text-[#1C1917]"
               >
                 Go to Guests
               </button>
@@ -215,92 +213,66 @@ export function SeatingHallScreen({
   }
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col gap-2.5 overflow-hidden p-3">
-      {/* Slim Single-Row Harmony Score Strip */}
-      <div className="studio-panel flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl px-3.5 py-2">
+    <div className="flex h-full min-h-0 w-full flex-col gap-3 overflow-hidden p-3.5">
+      {/* Slim Harmony Score Bar */}
+      <div className="studio-panel flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-2">
         <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2.5 border-r border-line pr-4">
-            {/* Crisp mini radial gauge around Harmony Score */}
-            <div className="relative flex h-10 w-10 items-center justify-center">
-              <svg width="40" height="40" viewBox="0 0 40 40" className="-rotate-90">
-                <circle cx="20" cy="20" r="16" fill="none" stroke="#232B38" strokeWidth="3.2" />
-                <circle
-                  cx="20"
-                  cy="20"
-                  r="16"
-                  fill="none"
-                  stroke={activePlan.scores.overall >= 85 ? '#34C78D' : '#E5A93C'}
-                  strokeWidth="3.2"
-                  strokeLinecap="round"
-                  strokeDasharray={2 * Math.PI * 16}
-                  strokeDashoffset={2 * Math.PI * 16 * (1 - activePlan.scores.overall / 100)}
-                />
-              </svg>
-              <span className="absolute text-[12px] font-bold tabular-nums text-slate-50">
-                {activePlan.scores.overall}
-              </span>
+          <div className="flex items-center gap-2.5 border-r border-[#E5DDD2] pr-4">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full border-[1.5px] border-[#1C1917] bg-[#C4DFB2] text-[13px] font-extrabold tabular-nums text-[#1C1917] shadow-[2px_2px_0px_#1C1917]">
+              {activePlan.scores.overall}
             </div>
             <div className="leading-tight">
-              <div className="text-[11px] font-semibold text-slate-100">Harmony</div>
-              <div className="text-[10px] tabular-nums text-slate-400">
+              <div className="text-[11px] font-bold text-[#1C1917]">Harmony</div>
+              <div className="text-[10px] font-medium tabular-nums text-[#78716C]">
                 {activePlan.assignments.reduce((s, a) => s + a.seatsUsed, 0)} seated
               </div>
             </div>
           </div>
 
-          <div className="hidden items-center gap-4 sm:flex">
+          <div className="hidden items-center gap-3.5 sm:flex">
             {scoreBars.map((b) => (
-              <div key={b.label} className="w-20 lg:w-24">
-                <div className="flex items-center justify-between text-[10px] font-medium">
-                  <span className="text-slate-400">{b.label}</span>
-                  <span className="tabular-nums text-slate-200">{b.val}%</span>
+              <div key={b.label} className="w-24">
+                <div className="flex items-center justify-between text-[10px] font-semibold">
+                  <span className="text-[#57534E]">{b.label}</span>
+                  <span className="tabular-nums text-[#1C1917]">{b.val}%</span>
                 </div>
-                <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[#232B38]">
-                  <div
-                    className={`h-full rounded-full transition-all ${b.color}`}
-                    style={{ width: `${b.val}%` }}
-                  />
+                <div className="mt-1 h-2 w-full overflow-hidden rounded-full border border-[#1C1917] bg-[#FAF5EE]">
+                  <div className={`h-full transition-all ${b.color}`} style={{ width: `${b.val}%` }} />
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
-              ['draft', 'Draft', Wind, 'border-[#4BA3E3]/45 bg-[#4BA3E3]/15 text-[#7DD3FC]'],
-              ['warmth', 'Warmth', Flame, 'border-[#E5A93C]/45 bg-[#E5A93C]/15 text-[#FDE68A]'],
-              ['noise', 'DJ Noise', Volume2, 'border-[#9D6CE8]/45 bg-[#9D6CE8]/15 text-[#DDD6FE]'],
+              ['draft', 'Draft', Wind, 'bg-[#BDD8EC]'],
+              ['warmth', 'Warmth', Flame, 'bg-[#F5CD6B]'],
+              ['noise', 'DJ Noise', Volume2, 'bg-[#CEB5DF]'],
               [
                 'drama',
                 `Drama Radar${conflicts.length > 0 ? ` (${conflicts.length})` : ''}`,
                 ShieldAlert,
-                conflicts.length > 0
-                  ? 'border-[#F05252]/55 bg-[#F05252]/15 text-red-200'
-                  : 'border-[#34C78D]/40 bg-[#34C78D]/10 text-[#34C78D]',
+                conflicts.length > 0 ? 'bg-[#FCA5A5]' : 'bg-[#C4DFB2]',
               ],
             ] as const
-          ).map(([key, label, Icon, activeCls]) => {
-            const on = overlays[key];
-            return (
-              <button
-                key={key}
-                onClick={() => setOverlays((o) => ({ ...o, [key]: !o[key] }))}
-                className={`flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition ${
-                  on ? activeCls : 'border-line bg-[#1A202B] text-slate-500'
-                }`}
-              >
-                <Icon className="h-3 w-3" />
-                {label}
-              </button>
-            );
-          })}
+          ).map(([key, label, Icon, activeBg]) => (
+            <button
+              key={key}
+              onClick={() => setOverlays((o) => ({ ...o, [key]: !o[key] }))}
+              className={`flex items-center gap-1 rounded-md border-[1.2px] border-[#1C1917] px-2 py-1 text-[11px] font-semibold text-[#1C1917] transition ${
+                overlays[key] ? `${activeBg} shadow-[1.5px_1.5px_0px_#1C1917]` : 'bg-[#FAF5EE] opacity-55'
+              }`}
+            >
+              <Icon className="h-3 w-3" />
+              {label}
+            </button>
+          ))}
 
           <button
             onClick={onReSolve}
-            className="ml-1 flex items-center gap-1 rounded-md border border-line bg-[#1A202B] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-[#232B38]"
-            title="Re-run solver keeping locked VIP tables frozen"
+            className="neo-btn ml-1 flex items-center gap-1 rounded-md bg-[#FFFDF9] px-2.5 py-1 text-[11px] font-semibold text-[#1C1917]"
           >
             <RefreshCw className="h-3 w-3" /> Re-Solve
           </button>
@@ -308,7 +280,7 @@ export function SeatingHallScreen({
           {!isChaosView && (
             <button
               onClick={onGoToChaos}
-              className="flex items-center gap-1 rounded-md bg-[#E5A93C] px-2.5 py-1 text-[11px] font-semibold text-[#0D1015] hover:brightness-110"
+              className="neo-btn flex items-center gap-1 rounded-md bg-[#F9B08E] px-2.5 py-1 text-[11px] font-bold text-[#1C1917]"
             >
               Chaos <ArrowRight className="h-3 w-3" />
             </button>
@@ -316,43 +288,40 @@ export function SeatingHallScreen({
         </div>
       </div>
 
-      {/* Screen 4 Chaos Trio Mode Bar */}
+      {/* Screen 4 Chaos Switcher */}
       {isChaosView && (
-        <div className="studio-panel flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-1.5">
-          <div className="flex items-center gap-1">
+        <div className="studio-panel flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-1.5">
+          <div className="flex items-center gap-1.5">
             {(
               [
-                ['rsvp_diff', 'RSVP Diff', UserPlus],
-                ['drama_radar', 'Drama Radar', ShieldAlert],
-                ['shift_advisor', 'Can I Shift?', MessageSquareHeart],
+                ['rsvp_diff', 'RSVP Diff', UserPlus, 'bg-[#F5CD6B]'],
+                ['drama_radar', 'Drama Radar', ShieldAlert, 'bg-[#FCA5A5]'],
+                ['shift_advisor', 'Can I Shift?', MessageSquareHeart, 'bg-[#C4DFB2]'],
               ] as const
-            ).map(([id, label, Icon]) => {
-              const active = chaosMode === id;
-              return (
-                <button
-                  key={id}
-                  onClick={() => onChangeChaosMode(id)}
-                  className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-medium transition ${
-                    active
-                      ? 'bg-[#1A202B] text-[#E5A93C] ring-1 ring-[#E5A93C]/40'
-                      : 'text-slate-400 hover:bg-[#1A202B]/60 hover:text-slate-200'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {label}
-                </button>
-              );
-            })}
+            ).map(([id, label, Icon, activeBg]) => (
+              <button
+                key={id}
+                onClick={() => onChangeChaosMode(id)}
+                className={`flex items-center gap-1.5 rounded-lg border-[1.2px] px-2.5 py-1 text-[12px] font-bold transition ${
+                  chaosMode === id
+                    ? `border-[#1C1917] ${activeBg} text-[#1C1917] shadow-[2px_2px_0px_#1C1917]`
+                    : 'border-transparent text-[#57534E] hover:bg-[#F3ECE2] hover:text-[#1C1917]'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </button>
+            ))}
           </div>
-          <span className="hidden text-[11px] text-slate-400 sm:inline">
-            Click a table&apos;s <span className="font-semibold text-[#E5A93C]">L</span> pin to lock VIP seats
+          <span className="hidden text-[11px] font-medium text-[#78716C] sm:inline">
+            Click a table&apos;s <strong className="text-[#1C1917]">L</strong> pin to lock VIP seats
           </span>
         </div>
       )}
 
-      {/* Main Split: 1000×700 Floor Plan + Clean 320px Inspector Drawer */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden md:grid-cols-[1fr_320px]">
-        <div className="relative flex min-h-0 min-w-0 flex-col overflow-hidden">
+      {/* Main Split: Planner Canvas + 320px Inspector */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 overflow-hidden md:grid-cols-[1fr_320px]">
+        <div className="relative flex min-h-0 min-w-0 flex-col gap-2 overflow-hidden">
           <FloorPlanSvg
             venue={venue}
             tables={activePlan.tables}
@@ -379,17 +348,16 @@ export function SeatingHallScreen({
             showOccupancy
           />
 
-          {/* Compact Conflict Alert Bar */}
           {conflicts.length > 0 && (
-            <div className="absolute left-3 right-3 top-3 z-20 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#F05252]/55 bg-[#2A1215]/95 px-3 py-2 text-[11px] text-red-100 shadow-lg backdrop-blur-sm">
+            <div className="absolute left-3 right-14 top-3 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border-[1.5px] border-[#1C1917] bg-[#FEE2E2] px-3 py-2 text-[11px] font-semibold text-[#7F1D1D] shadow-[3px_3px_0px_#1C1917]">
               <div className="flex items-center gap-2">
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#F05252]" />
-                <span className="font-medium">{conflicts[0].message}</span>
+                <AlertTriangle className="h-4 w-4 shrink-0 text-[#DC2626]" />
+                <span>{conflicts[0].message}</span>
               </div>
               {conflicts[0].suggestedTableId && conflicts[0].suggestedTableNumber && (
                 <button
                   onClick={() => onMoveGroup(conflicts[0].groupId, conflicts[0].suggestedTableId!)}
-                  className="shrink-0 rounded-md bg-[#34C78D] px-2.5 py-1 text-[11px] font-semibold text-[#0D1015] hover:brightness-110"
+                  className="neo-btn shrink-0 rounded-md bg-[#C4DFB2] px-2.5 py-1 text-[11px] font-bold text-[#1C1917]"
                 >
                   Move to Table #{conflicts[0].suggestedTableNumber}
                 </button>
@@ -397,87 +365,83 @@ export function SeatingHallScreen({
             </div>
           )}
 
-          {/* Clean Bottom Impact Bar (sits cleanly above the 38px footer legend) */}
+          {/* Impact Bar for RSVP Diff */}
           {isChaosView && chaosMode === 'rsvp_diff' && diffReport && (
-            <div className="shrink-0 border-x border-b border-line bg-[#13171F] px-3.5 py-2">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-3.5 text-[11px]">
-                  <span className="tabular-nums">
-                    <strong className="text-[14px] text-[#34C78D]">
-                      +{diffReport.impact.addedGuests}
-                    </strong>{' '}
-                    <span className="text-slate-400">Added</span>
+            <div className="studio-panel flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-2">
+              <div className="flex flex-wrap items-center gap-3.5 text-[11px] font-medium text-[#44403C]">
+                <span className="tabular-nums">
+                  <strong className="text-[14px] text-[#15803D]">
+                    +{diffReport.impact.addedGuests}
+                  </strong>{' '}
+                  Added
+                </span>
+                <span className="tabular-nums">
+                  <strong className="text-[14px] text-[#B45309]">
+                    {diffReport.impact.existingGuestsMoved}
+                  </strong>{' '}
+                  Moved
+                </span>
+                <span className="tabular-nums">
+                  <strong className="text-[14px] text-[#15803D]">
+                    {diffReport.impact.hardConstraintsPct}%
+                  </strong>{' '}
+                  Hard Rules Kept
+                </span>
+                <span className="rounded border border-[#1C1917] bg-[#C4DFB2] px-2 py-0.5 text-[10px] font-bold text-[#1C1917]">
+                  {diffReport.impact.disruptionLabel} Disruption
+                </span>
+                {addedRsvpTable && (
+                  <span className="hidden text-[11px] xl:inline">
+                    Seated at <strong className="text-[#1C1917]">Table #{addedRsvpTable.number}</strong>
+                    {addedRsvpTable.isReserve ? ' (Reserve)' : ''}
                   </span>
-                  <span className="tabular-nums">
-                    <strong className="text-[14px] text-[#E5A93C]">
-                      {diffReport.impact.existingGuestsMoved}
-                    </strong>{' '}
-                    <span className="text-slate-400">Moved</span>
-                  </span>
-                  <span className="tabular-nums">
-                    <strong className="text-[14px] text-[#34C78D]">
-                      {diffReport.impact.hardConstraintsPct}%
-                    </strong>{' '}
-                    <span className="text-slate-400">Hard Rules Kept</span>
-                  </span>
-                  <span className="rounded-md bg-[#34C78D]/15 px-2 py-0.5 text-[10px] font-semibold text-[#34C78D]">
-                    {diffReport.impact.disruptionLabel} Disruption
-                  </span>
-                  {addedRsvpTable && (
-                    <span className="hidden text-[11px] text-slate-300 xl:inline">
-                      Seated at <strong className="text-slate-50">Table #{addedRsvpTable.number}</strong>
-                      {addedRsvpTable.isReserve ? ' (Reserve)' : ''}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={onCancelDiff}
-                    className="rounded-md border border-line bg-[#1A202B] px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:bg-[#232B38]"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={onApplyDiff}
-                    className="rounded-md bg-[#34C78D] px-3 py-1 text-[11px] font-semibold text-[#0D1015] hover:brightness-110"
-                  >
-                    Apply Changes
-                  </button>
-                </div>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={onCancelDiff}
+                  className="neo-btn rounded-md bg-[#FFFDF9] px-2.5 py-1 text-[11px] font-semibold text-[#1C1917]"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={onApplyDiff}
+                  className="neo-btn rounded-md bg-[#C4DFB2] px-3 py-1 text-[11px] font-bold text-[#1C1917]"
+                >
+                  Apply Changes
+                </button>
               </div>
             </div>
           )}
 
-          {/* Side-by-Side Diplomatic Reply Cards below map (never blocking highlighted tables!) */}
+          {/* Side-by-Side Diplomatic Cards */}
           {isChaosView && chaosMode === 'shift_advisor' && shiftEval && (
-            <div className="mt-2 grid shrink-0 grid-cols-1 gap-2 lg:grid-cols-2">
+            <div className="grid shrink-0 grid-cols-1 gap-2.5 lg:grid-cols-2">
               <div
-                className={`rounded-xl border p-2.5 text-[11px] leading-relaxed ${
-                  shiftEval.allowed
-                    ? 'border-[#34C78D]/40 bg-[#10221C] text-emerald-100'
-                    : 'border-[#F05252]/40 bg-[#251316] text-red-100'
+                className={`rounded-xl border-[1.5px] border-[#1C1917] p-3 text-[11px] leading-relaxed shadow-[3px_3px_0px_#1C1917] ${
+                  shiftEval.allowed ? 'bg-[#D4ECD0] text-[#14532D]' : 'bg-[#FEE2E2] text-[#7F1D1D]'
                 }`}
               >
-                <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide">
+                <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide">
                   {shiftEval.allowed ? (
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#34C78D]" />
+                    <ShieldCheck className="h-3.5 w-3.5" />
                   ) : (
-                    <AlertTriangle className="h-3.5 w-3.5 text-[#F05252]" />
+                    <AlertTriangle className="h-3.5 w-3.5" />
                   )}
                   Private Host Note (Internal Truth)
                 </div>
                 {shiftEval.privateHostReason}
               </div>
 
-              <div className="rounded-xl border border-[#E5A93C]/35 bg-[#201A10] p-2.5 text-[11px] leading-relaxed text-amber-50">
+              <div className="rounded-xl border-[1.5px] border-[#1C1917] bg-[#FCEBC0] p-3 text-[11px] leading-relaxed text-[#1C1917] shadow-[3px_3px_0px_#1C1917]">
                 <div className="mb-1 flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-[#E5A93C]">
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-[#78350F]">
                     Polite Guest Reply (Copy-Ready)
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={handleCopyReply}
-                      className="flex items-center gap-1 rounded border border-[#E5A93C]/30 bg-[#E5A93C]/10 px-1.5 py-0.5 text-[10px] font-medium text-[#E5A93C] hover:bg-[#E5A93C]/20"
+                      className="flex items-center gap-1 rounded border border-[#1C1917] bg-[#FFFDF9] px-1.5 py-0.5 text-[10px] font-bold"
                     >
                       {copiedReply ? <Check className="h-2.5 w-2.5" /> : <Copy className="h-2.5 w-2.5" />}
                       {copiedReply ? 'Copied' : 'Copy'}
@@ -485,7 +449,7 @@ export function SeatingHallScreen({
                     {shiftEval.bestAlternativeTableNumber && (
                       <button
                         onClick={onApplyShiftAlternative}
-                        className="rounded bg-[#34C78D] px-2 py-0.5 text-[10px] font-semibold text-[#0D1015] hover:brightness-110"
+                        className="rounded border border-[#1C1917] bg-[#C4DFB2] px-2 py-0.5 text-[10px] font-bold"
                       >
                         Apply Alternative Table #{shiftEval.bestAlternativeTableNumber}
                       </button>
@@ -498,16 +462,13 @@ export function SeatingHallScreen({
           )}
         </div>
 
-        {/* Right 320px Inspector Drawer */}
+        {/* Right 320px Stationery Inspector Drawer */}
         <aside className="studio-panel flex min-h-0 flex-col gap-3 overflow-hidden rounded-xl p-3">
-          {/* Chaos Controls */}
           {isChaosView && chaosMode === 'rsvp_diff' && (
             <div className="studio-card shrink-0 space-y-2 rounded-lg p-3">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#E5A93C]">
-                  <UserPlus className="h-3.5 w-3.5" /> Last-Minute RSVP
-                </span>
-              </div>
+              <span className="flex items-center gap-1.5 text-[12px] font-bold text-[#1C1917]">
+                <UserPlus className="h-3.5 w-3.5" /> Last-Minute RSVP
+              </span>
               <button
                 onClick={() => {
                   setRsvpName(LAST_MINUTE_GUPTA_PRESET.name);
@@ -515,7 +476,7 @@ export function SeatingHallScreen({
                   setRsvpWheelchair(true);
                   setRsvpElderly(true);
                 }}
-                className="w-full rounded-md border border-[#E5A93C]/30 bg-[#E5A93C]/10 px-2 py-1 text-left text-[10px] font-medium text-[#E5A93C] hover:bg-[#E5A93C]/20"
+                className="w-full rounded-md border border-dashed border-[#1C1917] bg-[#FCE6DC] px-2 py-1 text-left text-[10px] font-bold text-[#9A3412]"
               >
                 Load Last-Minute Gupta Family (6 · 1 Wheelchair)
               </button>
@@ -523,7 +484,7 @@ export function SeatingHallScreen({
                 <input
                   value={rsvpName}
                   onChange={(e) => setRsvpName(e.target.value)}
-                  className="rounded-md border border-line bg-[#0D1015] px-2 py-1 text-[12px] text-slate-100"
+                  className="rounded-md border-[1.5px] border-[#1C1917] bg-[#FFFDF9] px-2 py-1 text-[12px] text-[#1C1917]"
                   placeholder="Family name"
                 />
                 <input
@@ -532,26 +493,22 @@ export function SeatingHallScreen({
                   max={10}
                   value={rsvpCount}
                   onChange={(e) => setRsvpCount(Math.max(1, Math.min(10, Number(e.target.value) || 1)))}
-                  className="rounded-md border border-line bg-[#0D1015] px-1.5 py-1 text-[12px] font-semibold tabular-nums text-slate-100"
+                  className="rounded-md border-[1.5px] border-[#1C1917] bg-[#FFFDF9] px-1.5 py-1 text-[12px] font-bold tabular-nums text-[#1C1917]"
                 />
               </div>
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => setRsvpWheelchair((v) => !v)}
-                  className={`rounded-md px-2 py-1 text-[10px] font-medium ${
-                    rsvpWheelchair
-                      ? 'bg-[#4BA3E3]/20 text-[#7DD3FC] ring-1 ring-[#4BA3E3]/40'
-                      : 'bg-[#13171F] text-slate-400'
+                  className={`rounded-md border border-[#1C1917] px-2 py-1 text-[10px] font-bold ${
+                    rsvpWheelchair ? 'bg-[#BDD8EC]' : 'bg-[#FFFDF9] text-[#57534E]'
                   }`}
                 >
                   ♿ Wheelchair
                 </button>
                 <button
                   onClick={() => setRsvpElderly((v) => !v)}
-                  className={`rounded-md px-2 py-1 text-[10px] font-medium ${
-                    rsvpElderly
-                      ? 'bg-[#E5A93C]/20 text-[#E5A93C] ring-1 ring-[#E5A93C]/40'
-                      : 'bg-[#13171F] text-slate-400'
+                  className={`rounded-md border border-[#1C1917] px-2 py-1 text-[10px] font-bold ${
+                    rsvpElderly ? 'bg-[#F5CD6B]' : 'bg-[#FFFDF9] text-[#57534E]'
                   }`}
                 >
                   Elderly
@@ -575,7 +532,7 @@ export function SeatingHallScreen({
                     isLastMinute: true,
                   })
                 }
-                className="w-full rounded-lg bg-[#E5A93C] py-1.5 text-[12px] font-semibold text-[#0D1015] hover:brightness-110"
+                className="neo-btn w-full rounded-lg bg-[#F5CD6B] py-1.5 text-[12px] font-bold text-[#1C1917]"
               >
                 Preview Reshuffle
               </button>
@@ -584,18 +541,18 @@ export function SeatingHallScreen({
 
           {isChaosView && chaosMode === 'drama_radar' && (
             <div className="studio-card shrink-0 space-y-2 rounded-lg p-3">
-              <div className="flex items-center justify-between text-[12px] font-semibold text-[#F05252]">
+              <div className="flex items-center justify-between text-[12px] font-bold text-[#991B1B]">
                 <span className="flex items-center gap-1.5">
                   <ShieldAlert className="h-3.5 w-3.5" /> Drama Radar
                 </span>
-                <span className="text-[11px] tabular-nums text-slate-400">{conflicts.length} active</span>
+                <span className="text-[11px] tabular-nums text-[#57534E]">{conflicts.length} active</span>
               </div>
-              <p className="text-[11px] text-slate-400">
-                Drag a family onto a rival table or trigger the live test:
+              <p className="text-[11px] text-[#57534E]">
+                Drag a family onto a rival table or simulate the conflict:
               </p>
               <button
                 onClick={onTriggerDemoConflict}
-                className="w-full rounded-lg border border-[#F05252]/40 bg-[#F05252]/15 py-1.5 text-[11px] font-semibold text-red-200 hover:bg-[#F05252]/25"
+                className="neo-btn w-full rounded-lg bg-[#FCA5A5] py-1.5 text-[11px] font-bold text-[#1C1917]"
               >
                 Simulate Sharma → Verma
               </button>
@@ -605,12 +562,12 @@ export function SeatingHallScreen({
           {isChaosView && chaosMode === 'shift_advisor' && (
             <div className="studio-card shrink-0 space-y-2 rounded-lg p-3">
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#34C78D]">
+                <span className="flex items-center gap-1.5 text-[12px] font-bold text-[#1C1917]">
                   <MessageSquareHeart className="h-3.5 w-3.5" /> Request Check
                 </span>
                 <button
                   onClick={handleRunDemoShift}
-                  className="rounded bg-[#E5A93C]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#E5A93C] hover:bg-[#E5A93C]/25"
+                  className="rounded border border-[#1C1917] bg-[#FCEBC0] px-1.5 py-0.5 text-[10px] font-bold text-[#1C1917]"
                 >
                   Sharma → Verma
                 </button>
@@ -618,7 +575,7 @@ export function SeatingHallScreen({
               <select
                 value={shiftGroupId}
                 onChange={(e) => setShiftGroupId(e.target.value)}
-                className="w-full rounded-md border border-line bg-[#0D1015] px-2 py-1 text-[11px] text-slate-100"
+                className="w-full rounded-md border-[1.5px] border-[#1C1917] bg-[#FFFDF9] px-2 py-1 text-[11px] text-[#1C1917]"
               >
                 {activeGroups.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -630,7 +587,7 @@ export function SeatingHallScreen({
                 <select
                   value={shiftTargetTableId}
                   onChange={(e) => setShiftTargetTableId(e.target.value)}
-                  className="flex-1 rounded-md border border-line bg-[#0D1015] px-2 py-1 text-[11px] text-slate-100"
+                  className="flex-1 rounded-md border-[1.5px] border-[#1C1917] bg-[#FFFDF9] px-2 py-1 text-[11px] text-[#1C1917]"
                 >
                   {plan.tables.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -640,7 +597,7 @@ export function SeatingHallScreen({
                 </select>
                 <button
                   onClick={() => onEvaluateShift(shiftGroupId, shiftTargetTableId)}
-                  className="shrink-0 rounded-md bg-[#34C78D] px-2.5 py-1 text-[11px] font-semibold text-[#0D1015] hover:brightness-110"
+                  className="neo-btn shrink-0 rounded-md bg-[#C4DFB2] px-2.5 py-1 text-[11px] font-bold text-[#1C1917]"
                 >
                   Evaluate Shift
                 </button>
@@ -648,8 +605,8 @@ export function SeatingHallScreen({
             </div>
           )}
 
-          {/* 3-Tab Inspector Switcher */}
-          <div className="grid shrink-0 grid-cols-3 gap-1 rounded-lg border border-line bg-[#0D1015] p-1">
+          {/* 3-Tab Switcher */}
+          <div className="grid shrink-0 grid-cols-3 gap-1 rounded-lg border-[1.5px] border-[#1C1917] bg-[#FAF5EE] p-1">
             {(
               [
                 ['table', 'Table'],
@@ -660,8 +617,10 @@ export function SeatingHallScreen({
               <button
                 key={id}
                 onClick={() => setTab(id)}
-                className={`rounded-md py-1.5 text-[10px] font-semibold transition ${
-                  tab === id ? 'bg-[#1A202B] text-slate-50' : 'text-slate-400 hover:text-slate-200'
+                className={`rounded-md py-1.5 text-[10px] font-bold transition ${
+                  tab === id
+                    ? 'border border-[#1C1917] bg-[#F5CD6B] text-[#1C1917]'
+                    : 'text-[#57534E] hover:text-[#1C1917]'
                 }`}
               >
                 {label}
@@ -669,51 +628,45 @@ export function SeatingHallScreen({
             ))}
           </div>
 
-          {/* Scrollable Tab Body */}
           <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
             {tab === 'table' && selectedTable && (
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="text-[14px] font-semibold text-slate-50">
+                    <div className="text-[14px] font-bold text-[#1C1917]">
                       {selectedTable.label}{' '}
-                      <span className="text-[11px] font-normal tabular-nums text-slate-400">
+                      <span className="text-[11px] font-medium tabular-nums text-[#78716C]">
                         · {selectedTableOpen}/{selectedTable.capacity} open
                       </span>
                     </div>
-                    <div className="mt-1 flex flex-wrap gap-1 text-[10px] font-medium">
-                      <span className="rounded bg-[#1A202B] px-1.5 py-0.5 uppercase text-slate-300">
+                    <div className="mt-1 flex flex-wrap gap-1 text-[10px] font-bold">
+                      <span className="rounded border border-[#1C1917] bg-[#ECEAE2] px-1.5 py-0.5 uppercase">
                         {selectedTable.zone}
                       </span>
                       {selectedTable.isWarm && (
-                        <span className="rounded bg-[#E5A93C]/15 px-1.5 py-0.5 text-[#E5A93C]">Warm</span>
+                        <span className="rounded border border-[#1C1917] bg-[#FCEBC0] px-1.5 py-0.5">Warm</span>
                       )}
                       {selectedTable.isDrafty && (
-                        <span className="rounded bg-[#4BA3E3]/15 px-1.5 py-0.5 text-[#4BA3E3]">Draft</span>
+                        <span className="rounded border border-[#1C1917] bg-[#D9EBFA] px-1.5 py-0.5">Draft</span>
                       )}
                       {selectedTable.isLoud && (
-                        <span className="rounded bg-[#9D6CE8]/15 px-1.5 py-0.5 text-[#9D6CE8]">DJ Loud</span>
+                        <span className="rounded border border-[#1C1917] bg-[#E7D6F2] px-1.5 py-0.5">DJ Loud</span>
                       )}
                     </div>
                   </div>
                   <div className="flex gap-1">
                     <button
                       onClick={() => onToggleWheelchair(selectedTable.id)}
-                      className={`rounded-md border px-2 py-1 text-[11px] ${
-                        selectedTable.wheelchairAccessible
-                          ? 'border-[#4BA3E3]/50 bg-[#4BA3E3]/15 text-[#7DD3FC]'
-                          : 'border-line bg-[#1A202B] text-slate-500'
+                      className={`rounded-md border-[1.2px] border-[#1C1917] px-2 py-1 text-[11px] font-bold ${
+                        selectedTable.wheelchairAccessible ? 'bg-[#BDD8EC]' : 'bg-[#FAF5EE] opacity-60'
                       }`}
-                      title="Toggle wheelchair accessibility"
                     >
                       ♿
                     </button>
                     <button
                       onClick={() => onToggleLock(selectedTable.id)}
-                      className={`flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium ${
-                        selectedTable.locked
-                          ? 'border-[#E5A93C]/50 bg-[#E5A93C]/15 text-[#E5A93C]'
-                          : 'border-line bg-[#1A202B] text-slate-400'
+                      className={`rounded-md border-[1.2px] border-[#1C1917] px-2 py-1 text-[11px] ${
+                        selectedTable.locked ? 'bg-[#F5CD6B]' : 'bg-[#FAF5EE] opacity-60'
                       }`}
                     >
                       {selectedTable.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
@@ -721,57 +674,79 @@ export function SeatingHallScreen({
                   </div>
                 </div>
 
-                {/* Mini Top-Down Seat Map Preview for Selected Table */}
+                {/* Tactile Neo-Brutalist Seat Preview Diagram */}
                 {(() => {
-                  const seatCols: string[] = [];
-                  selectedTable.assignedGroupIds.forEach((gid) => {
+                  const seatInfos: Array<{ init: string; bg: string }> = [];
+                  selectedTable.assignedGroupIds.forEach((gid, gi) => {
                     const grp = groupMap.get(gid);
                     if (!grp) return;
-                    const c = grp.vipTier === 1 ? '#E5A93C' : grp.vipTier === 2 ? '#4BA3E3' : '#34C78D';
-                    for (let k = 0; k < grp.headcount; k++) seatCols.push(c);
+                    const bg =
+                      grp.vipTier === 1
+                        ? '#FCE8A6'
+                        : grp.vipTier === 2
+                          ? '#FAD6C3'
+                          : gi % 2 === 0
+                            ? '#D4ECD0'
+                            : '#D9EBFA';
+                    const init = (grp.name.replace(/^(Groom's|Bride's)\s+/i, '')[0] || 'G').toUpperCase();
+                    for (let k = 0; k < grp.headcount; k++) seatInfos.push({ init, bg });
                   });
                   return (
                     <div className="studio-card flex items-center gap-3 rounded-lg p-2.5">
-                      <svg width="78" height="78" viewBox="-42 -42 84 84" className="shrink-0">
-                        <circle r="22" fill="#141923" stroke="#364155" strokeWidth="1.4" />
-                        <text y="4" textAnchor="middle" fill="#F8FAFC" fontSize="12" fontWeight="700">
-                          T{selectedTable.number}
+                      <svg width="78" height="78" viewBox="-44 -44 88 88" className="shrink-0">
+                        <circle cx="2" cy="2" r="21" fill="#1C1917" />
+                        <circle r="21" fill="#C4DFB2" stroke="#1C1917" strokeWidth="1.5" />
+                        <text y="3.5" textAnchor="middle" fill="#1C1917" fontSize="9.5" fontWeight="700">
+                          Table {selectedTable.number}
                         </text>
                         {Array.from({ length: selectedTable.capacity }, (_, i) => {
-                          const deg = (i / selectedTable.capacity) * 360 - 90;
-                          const col = seatCols[i];
-                          return (
-                            <g key={i} transform={`rotate(${deg}) translate(31, 0)`}>
-                              <rect
-                                x="-3"
-                                y="-5.2"
-                                width="6"
-                                height="10.4"
-                                rx="2.4"
-                                fill={col || '#1B2230'}
-                                stroke={col ? '#0B0E14' : '#3D485E'}
-                                strokeWidth="0.9"
-                              />
+                          const a = (i / selectedTable.capacity) * Math.PI * 2 - Math.PI / 2;
+                          const sx = Math.cos(a) * 32;
+                          const sy = Math.sin(a) * 32;
+                          const seat = seatInfos[i];
+                          return seat ? (
+                            <g key={i} transform={`translate(${sx}, ${sy})`}>
+                              <circle r="6" fill={seat.bg} stroke="#1C1917" strokeWidth="1.2" />
+                              <text y="2.5" textAnchor="middle" fill="#1C1917" fontSize="6.5" fontWeight="700">
+                                {seat.init}
+                              </text>
                             </g>
+                          ) : (
+                            <circle
+                              key={i}
+                              cx={sx}
+                              cy={sy}
+                              r="6"
+                              fill="#FBF7F1"
+                              stroke="#1C1917"
+                              strokeWidth="1.1"
+                              strokeDasharray="2.5 2"
+                            />
                           );
                         })}
                       </svg>
-                      <div className="space-y-1 text-[10.5px] text-slate-300">
-                        <div className="font-semibold text-slate-100">Seat Layout</div>
-                        <div className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#E5A93C]" /> Tier 1 VIP</div>
-                        <div className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#4BA3E3]" /> Tier 2 Family</div>
-                        <div className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#34C78D]" /> Tier 3 Friends</div>
+                      <div className="space-y-1 text-[10.5px] font-medium text-[#44403C]">
+                        <div className="font-bold text-[#1C1917]">Seat Layout</div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="h-2.5 w-2.5 rounded-full border border-[#1C1917] bg-[#FCE8A6]" /> Tier 1 VIP
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="h-2.5 w-2.5 rounded-full border border-[#1C1917] bg-[#FAD6C3]" /> Tier 2 Family
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="h-2.5 w-2.5 rounded-full border border-dashed border-[#1C1917] bg-[#FBF7F1]" /> Open Seat
+                        </div>
                       </div>
                     </div>
                   );
                 })()}
 
                 <div className="space-y-2">
-                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#57534E]">
                     Seated Families ({selectedTable.assignedGroupIds.length})
                   </div>
                   {selectedTable.assignedGroupIds.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-line p-4 text-center text-[11px] text-slate-500">
+                    <div className="rounded-lg border border-dashed border-[#A8A29E] p-4 text-center text-[11px] text-[#78716C]">
                       Open table ({selectedTable.capacity} seats)
                     </div>
                   ) : (
@@ -783,7 +758,7 @@ export function SeatingHallScreen({
                           key={gid}
                           draggable
                           onDragStart={(e) => e.dataTransfer.setData('text/shaadi-group-id', gid)}
-                          className="studio-card cursor-grab rounded-lg p-2.5 transition hover:border-[#E5A93C]/45 active:cursor-grabbing"
+                          className="studio-card cursor-grab rounded-lg p-2.5 active:cursor-grabbing"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <button
@@ -793,10 +768,10 @@ export function SeatingHallScreen({
                               }}
                               className="text-left"
                             >
-                              <div className="text-[12px] font-semibold text-slate-100 hover:text-[#E5A93C]">
+                              <div className="text-[12px] font-bold text-[#1C1917] underline-offset-2 hover:underline">
                                 {g.name}
                               </div>
-                              <div className="text-[10px] tabular-nums text-slate-400">
+                              <div className="text-[10px] font-medium tabular-nums text-[#57534E]">
                                 {g.headcount} seats · Tier {g.vipTier}
                                 {g.needsWheelchair ? ' · ♿' : ''}
                                 {g.hasElderly ? ' · Elderly' : ''}
@@ -804,7 +779,7 @@ export function SeatingHallScreen({
                             </button>
                             <button
                               onClick={() => setMovingGroupId(movingGroupId === gid ? null : gid)}
-                              className="flex shrink-0 items-center gap-1 rounded border border-line bg-[#13171F] px-1.5 py-1 text-[10px] text-slate-300 hover:bg-[#232B38]"
+                              className="flex shrink-0 items-center gap-1 rounded border border-[#1C1917] bg-[#FFFDF9] px-1.5 py-1 text-[10px] font-bold text-[#1C1917]"
                             >
                               {movingGroupId === gid ? <X className="h-3 w-3" /> : <MoveRight className="h-3 w-3" />}
                               Move
@@ -819,7 +794,7 @@ export function SeatingHallScreen({
                                   setMovingGroupId(null);
                                 }
                               }}
-                              className="mt-2 w-full rounded-md border border-line bg-[#0D1015] px-2 py-1 text-[11px] text-slate-100"
+                              className="mt-2 w-full rounded-md border-[1.5px] border-[#1C1917] bg-[#FFFDF9] px-2 py-1 text-[11px] text-[#1C1917]"
                             >
                               <option value="">Choose target table...</option>
                               {activePlan.tables
@@ -844,17 +819,15 @@ export function SeatingHallScreen({
                 <button
                   type="button"
                   onClick={handleInspectGrandfather}
-                  className="w-full rounded-lg border border-[#E5A93C]/35 bg-[#E5A93C]/10 px-2.5 py-1.5 text-[11px] font-medium text-[#E5A93C] hover:bg-[#E5A93C]/20"
+                  className="neo-btn w-full rounded-lg bg-[#FCEBC0] px-2.5 py-1.5 text-[11px] font-bold text-[#1C1917]"
                 >
                   Inspect Grandfather (Dadi &amp; Dada)
                 </button>
                 {selectedGroup && selectedAssignment ? (
                   <>
-                    <div className="studio-card rounded-lg p-2.5">
-                      <div className="text-[13px] font-semibold text-[#E5A93C]">
-                        {selectedGroup.name}
-                      </div>
-                      <div className="text-[11px] tabular-nums text-slate-400">
+                    <div className="studio-card rounded-lg bg-[#FCEBC0] p-2.5">
+                      <div className="text-[13px] font-bold text-[#1C1917]">{selectedGroup.name}</div>
+                      <div className="text-[11px] font-medium tabular-nums text-[#57534E]">
                         {selectedAssignment.seatsUsed} seats · Table{' '}
                         {activePlan.tables.find((t) => t.id === selectedAssignment.tableId)?.number}
                       </div>
@@ -862,20 +835,20 @@ export function SeatingHallScreen({
                     {selectedAssignment.reasons.map((r, i) => (
                       <div
                         key={i}
-                        className="flex items-start gap-2 rounded-lg border border-[#34C78D]/20 bg-[#34C78D]/5 px-2.5 py-2 text-[11px] text-slate-200"
+                        className="flex items-start gap-2 rounded-lg border-[1.2px] border-[#1C1917] bg-[#D4ECD0] px-2.5 py-2 text-[11px] font-medium text-[#14532D]"
                       >
-                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#34C78D]" />
+                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>{r}</span>
                       </div>
                     ))}
                     {selectedAssignment.compromise && (
-                      <div className="rounded-lg border border-[#E5A93C]/30 bg-[#E5A93C]/10 px-2.5 py-2 text-[11px] text-amber-100">
+                      <div className="rounded-lg border-[1.2px] border-[#1C1917] bg-[#FCEBC0] px-2.5 py-2 text-[11px] font-medium text-[#78350F]">
                         <strong>Trade-off:</strong> {selectedAssignment.compromise}
                       </div>
                     )}
                   </>
                 ) : (
-                  <div className="rounded-lg border border-dashed border-line p-5 text-center text-[11px] text-slate-400">
+                  <div className="rounded-lg border border-dashed border-[#A8A29E] p-5 text-center text-[11px] text-[#78716C]">
                     Click any family in <strong>Table</strong> to see why it was placed there.
                   </div>
                 )}
@@ -885,27 +858,27 @@ export function SeatingHallScreen({
             {tab === 'issues' && (
               <div className="space-y-2">
                 {activePlan.deadlocks.length === 0 && activePlan.compromises.length === 0 && (
-                  <div className="rounded-lg border border-[#34C78D]/30 bg-[#34C78D]/10 p-4 text-center text-[11px] text-[#34C78D]">
+                  <div className="rounded-lg border-[1.2px] border-[#1C1917] bg-[#D4ECD0] p-4 text-center text-[11px] font-bold text-[#14532D]">
                     Zero deadlocks or compromises.
                   </div>
                 )}
                 {activePlan.deadlocks.map((d, i) => (
                   <div
                     key={`${d.groupId}-${i}`}
-                    className="rounded-lg border border-[#F05252]/40 bg-[#F05252]/10 p-2.5 text-[11px]"
+                    className="rounded-lg border-[1.5px] border-[#1C1917] bg-[#FEE2E2] p-2.5 text-[11px] text-[#7F1D1D]"
                   >
-                    <div className="font-semibold text-red-200">Deadlock: {d.groupName}</div>
-                    <div className="mt-0.5 text-red-100/90">{d.message}</div>
-                    <div className="mt-1 text-[#E5A93C]">Fix: {d.suggestedFix}</div>
+                    <div className="font-bold">Deadlock: {d.groupName}</div>
+                    <div className="mt-0.5">{d.message}</div>
+                    <div className="mt-1 font-bold text-[#1C1917]">Fix: {d.suggestedFix}</div>
                   </div>
                 ))}
                 {activePlan.compromises.map((c, i) => (
                   <div
                     key={`${c.groupId}-${i}`}
-                    className="rounded-lg border border-[#E5A93C]/30 bg-[#E5A93C]/10 p-2.5 text-[11px]"
+                    className="rounded-lg border-[1.2px] border-[#1C1917] bg-[#FCEBC0] p-2.5 text-[11px] text-[#1C1917]"
                   >
-                    <div className="font-semibold text-[#E5A93C]">{c.groupName}</div>
-                    <div className="mt-0.5 text-slate-200">{c.message}</div>
+                    <div className="font-bold">{c.groupName}</div>
+                    <div className="mt-0.5 text-[#57534E]">{c.message}</div>
                   </div>
                 ))}
               </div>

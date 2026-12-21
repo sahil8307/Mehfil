@@ -1,4 +1,4 @@
-# Shaadi Seating Solver — Winter Wedding Command Center
+# Mehfil — Winter Wedding Seating Planner
 
 Built for **WeMakeDevs × AWS Winter Hacks**. An architectural, full-stack TypeScript web app that solves 400-guest Indian winter wedding seating deterministically — keeping elders out of cold drafts and DJ bass, reserving wheelchair aisles, splitting 14-member joint families onto adjacent tables, separating feuding relatives, and handling last-minute RSVPs and table-shift requests diplomatically.
 
@@ -47,28 +47,34 @@ npm --prefix frontend run dev
 ```
 *(To test live Bedrock Vision locally, copy `backend/.env.example` to `backend/.env` and set `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and optional `BEDROCK_MODEL_ID`.)*
 
-## AWS Deployment Guide
+## AWS Deployment (`ap-southeast-2`, Project `mehfil`)
 
-### 1. Deploy Backend (SAM + Lambdas + Step Functions)
-```bash
+### 1. Deploy Backend (CloudFormation / Lambdas / Step Functions)
+```powershell
 cd backend
 npm install
-sam build
-sam deploy --guided
+node bundle-lambdas.mjs
+aws cloudformation deploy `
+  --template-file template.yaml `
+  --stack-name mehfil-backend `
+  --parameter-overrides ArtifactBucket=<your-s3-bucket> BedrockModelId=apac.amazon.nova-lite-v1:0 `
+  --capabilities CAPABILITY_IAM `
+  --profile mehfil `
+  --region ap-southeast-2
 ```
-Ensure Amazon Bedrock model access is enabled for `amazon.nova-lite-v1:0` (or override `BedrockModelId`) in your target AWS region. After deployment, note the SAM outputs:
-- `ScanHallFunctionUrl`
-- `ParseGuestsFunctionUrl`
-- `SolveSeatingFunctionUrl`
-- `StateMachineArn`
+Outputs `ScanHallFunctionUrl`, `ParseGuestsFunctionUrl`, `SolveSeatingFunctionUrl`, and `StateMachineArn`.
 
-### 2. Deploy Frontend (AWS Amplify)
-Connect the repository to **AWS Amplify Hosting** — it automatically reads root [`amplify.yml`](amplify.yml) (`appRoot: frontend`, `dist`). Set these 3 environment variables in **Amplify Console → Environment Variables**:
-- `VITE_API_SCAN_HALL_URL` ← `ScanHallFunctionUrl`
-- `VITE_API_PARSE_GUESTS_URL` ← `ParseGuestsFunctionUrl`
-- `VITE_API_SOLVE_URL` ← `SolveSeatingFunctionUrl`
+### 2. Deploy Frontend (AWS Amplify Gen 3)
+`amplify.jsonc` at the repository root builds `frontend/` cleanly with `shared/`. Set the 3 Lambda Function URLs via Amplify Gen 3 variables and deploy:
+```powershell
+aws amplifygen3 create --name mehfil --profile mehfil --region ap-southeast-2
+aws amplifygen3 var set VITE_API_SCAN_HALL_URL <ScanHallFunctionUrl> -e preview -e production --app mehfil --profile mehfil --region ap-southeast-2
+aws amplifygen3 var set VITE_API_PARSE_GUESTS_URL <ParseGuestsFunctionUrl> -e preview -e production --app mehfil --profile mehfil --region ap-southeast-2
+aws amplifygen3 var set VITE_API_SOLVE_URL <SolveSeatingFunctionUrl> -e preview -e production --app mehfil --profile mehfil --region ap-southeast-2
+aws amplifygen3 deploy --app mehfil --profile mehfil --region ap-southeast-2
+```
 
-For local production builds (`npm --prefix frontend run build`), place those same keys in `frontend/.env` (see `frontend/.env.example`).
+For local Vite development (`npm --prefix frontend run build` / `dev`), put those same 3 keys into `frontend/.env` (see `frontend/.env.example`).
 
 ## Repository Layout
 - `shared/schema.ts` — Single source of truth TypeScript interfaces & zone/VIP helpers
@@ -76,9 +82,10 @@ For local production builds (`npm --prefix frontend run build`), place those sam
 - `shared/solver.ts` — Deterministic seating solver, auto-splitter, deadlock detector, RSVP diff, Drama Radar, Diplomatic Shift Advisor
 - `shared/voiceParser.ts` — Indian-relation voice/text parser with fuzzy rivalry detection
 - `backend/handlers/` — `_http.ts`, `scanHall.ts`, `parseGuests.ts`, `solveSeating.ts`
+- `backend/bundle-lambdas.mjs` — `esbuild` CJS packager creating `.dist-zips/*.zip`
 - `backend/devServer.ts` — Lightweight local Lambda runner (`port 3001`) with `.env` loader
-- `backend/template.yaml` — AWS SAM template (3 Lambdas, Function URLs, least-privilege IAM, Step Functions state machine)
+- `backend/template.yaml` — CloudFormation template (3 Node.js 20 Lambdas, Function URLs, least-privilege IAM, Step Functions state machine)
 - `backend/step-function.asl.json` — ASL pipeline (`Parallel(ScanHall, ParseGuests) -> SolveSeating` with retries & catch)
-- `amplify.yml` — AWS Amplify build configuration for `/frontend`
+- `amplify.jsonc` & `amplify.yml` — AWS Amplify build configuration (`frontend/dist`)
 - `frontend/` — React 18 + Vite + TypeScript + Tailwind CSS + Lucide React
 - `scripts/verify-solver.mjs` — Automated invariant check script

@@ -1,4 +1,4 @@
-# Shaadi Seating Solver — Technical Specification
+# Mehfil — Wedding Seating Planner Technical Specification
 
 ## Architecture Overview
 - **Single Source of Truth:** `shared/schema.ts` defines all domain contracts shared across `shared/`, `frontend/`, and `backend/`.

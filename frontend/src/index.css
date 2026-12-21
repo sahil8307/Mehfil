@@ -9,19 +9,14 @@
     height: 100%;
     width: 100%;
     overflow: hidden;
-    background-color: #0b0e14;
-    background-image: radial-gradient(
-      ellipse 80% 50% at 50% -10%,
-      rgba(229, 169, 60, 0.08),
-      transparent 60%
-    );
-    color: #f1f5f9;
+    background-color: #faf5ee;
+    color: #1c1917;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #2f3a4d #0f131b;
+    scrollbar-color: #c9bfb0 #f4ede3;
   }
 
   *::-webkit-scrollbar {
@@ -30,37 +25,49 @@
   }
 
   *::-webkit-scrollbar-track {
-    background: #0f131b;
+    background: #f4ede3;
   }
 
   *::-webkit-scrollbar-thumb {
-    background: #2f3a4d;
+    background: #c9bfb0;
     border-radius: 9999px;
   }
 }
 
+/* Tactile cream drafting paper dot-grid matching the planner reference */
+.blueprint-grid {
+  background-color: #fbf7f1;
+  background-image: radial-gradient(rgba(120, 107, 94, 0.20) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Crisp neo-brutalist paper panels & cards */
 .studio-panel {
-  background: linear-gradient(180deg, rgba(21, 26, 36, 0.96) 0%, rgba(15, 19, 27, 0.98) 100%);
-  border: 1px solid #252e3d;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 12px 32px rgba(0, 0, 0, 0.35);
+  background-color: #fffdf9;
+  border: 1.5px solid #1c1917;
+  box-shadow: 3px 3px 0px #1c1917;
 }
 
 .studio-card {
-  background: linear-gradient(180deg, rgba(28, 34, 46, 0.92) 0%, rgba(22, 27, 37, 0.94) 100%);
-  border: 1px solid #283243;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  background-color: #faf6ef;
+  border: 1.5px solid #1c1917;
+  box-shadow: 2px 2px 0px rgba(28, 25, 23, 0.88);
 }
 
-.blueprint-grid {
-  background-color: #0b0e14;
-  background-image:
-    radial-gradient(ellipse 65% 45% at 50% 8%, rgba(157, 108, 232, 0.06), transparent 65%),
-    radial-gradient(ellipse 55% 45% at 24% 48%, rgba(229, 169, 60, 0.045), transparent 65%),
-    linear-gradient(to right, rgba(148, 163, 184, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 30px 30px, 30px 30px;
+.neo-btn {
+  border: 1.5px solid #1c1917;
+  box-shadow: 2px 2px 0px #1c1917;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.12s ease;
+}
+
+.neo-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0px #1c1917;
+}
+
+.neo-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0px #1c1917;
 }
 
 @keyframes draftFlow {
@@ -76,16 +83,16 @@
   animation: draftFlow 1.8s linear infinite;
 }
 
-@keyframes gentlePulse {
+@keyframes radarPulse {
   0%,
   100% {
-    opacity: 0.7;
+    opacity: 1;
   }
   50% {
-    opacity: 1;
+    opacity: 0.35;
   }
 }
 
-.animate-gentle-pulse {
-  animation: gentlePulse 2.6s ease-in-out infinite;
+.animate-radarPulse {
+  animation: radarPulse 1.15s ease-in-out infinite;
 }
