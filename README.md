@@ -1,91 +1,417 @@
-# Mehfil — Winter Wedding Seating Planner
+# 🎊 Mehfil — Smart Wedding Seating Planner
 
-Built for **WeMakeDevs × AWS Winter Hacks**. An architectural, full-stack TypeScript web app that solves 400-guest Indian winter wedding seating deterministically — keeping elders out of cold drafts and DJ bass, reserving wheelchair aisles, splitting 14-member joint families onto adjacent tables, separating feuding relatives, and handling last-minute RSVPs and table-shift requests diplomatically.
+<p align="center">
+  <strong>Every Guest. Their Perfect Place.</strong>
+  <br/>
+  An intelligent seating planner designed for large Indian winter weddings.
+</p>
 
-## Why It Stands Out
-- **Zero-LLM Seat Assignment:** Amazon Bedrock Vision (`amazon.nova-lite-v1:0`) is used **only** for `scan-hall` and `parse-guests` image extraction. Every seat assignment, split, deadlock check, RSVP diff, conflict check, and polite reply is computed deterministically by `shared/solver.ts`.
-- **No Silent Fake Fallbacks:** Real image uploads convert `.avif` / `.heic` / `.png` / `.webp` onto an offscreen `<canvas>` (`max 1280px`, `image/jpeg` `0.85`). When AWS credentials aren't configured, the backend explicitly returns `503 AI_NOT_CONFIGURED` instead of faking data.
-- **Architectural Blueprint UI (Zero Heavy Libraries):** Both the 40-table wedding floor plan (with 10 radial chairs/table, double-door Main Gate draft arrows, DJ sound arcs, wall-mounted WC/ramp & buffet strip) and the concentric 3-ring VIP Relationship Graph render in crisp `1000×700` pure React SVG.
+<p align="center">
+  <a href="https://preview-6mqz--mehfil-gpquzh.amplify.app">🚀 Live Demo</a> •
+  <a href="#features">Features</a> •
+  <a href="#how-it-works">How It Works</a> •
+  <a href="#architecture">Architecture</a> •
+  <a href="#getting-started">Getting Started</a>
+</p>
 
-## The 4-Screen Demo Flow
-1. **Venue Studio (`1 Venue`):** Upload a hall photo/sketch (`scan-hall`) or click **Reset Hall** to use the realistic scarcity template (`12 Warm`, `4 Cold Draft [T35–T38]`, `4 DJ Loud [T3–T6]`, `12 Wheelchair Accessible`). Drag any landmark pin or add up to 4 aisle heaters (`×` to delete) to recompute table zones live.
-2. **Guests & Graph (`2 Guests`):** Scan a handwritten diary photo (`parse-guests`), click **Mic (en-IN)** to speak families aloud (supports `"couple"`, `"solo"`, `"plus 4"`, `"family of 6"`, Indian relations → VIP tier, wheelchair/elderly flags, and bidirectional fuzzy rivalry matching + 1-click Undo), or load the exact **400-guest wedding (72 groups)**.
-3. **Live Seating Hall (`3 Hall`):** Single-row Harmony Score (`95` on the 400-guest preset: `Warmth 96%`, `Accessibility 83%`, `Quiet Comfort 100%`, `Zero-Drama 100%`), `400/400` seated across `40/40` full tables, `Bansal Joint Family (14)` auto-split onto adjacent Tables `9 & 17` with a golden connector bracket, clickable VIP lock pins, and 3-tab Inspector Drawer (`Table` / `Why This Seat?` with **Inspect Grandfather** shortcut / `Compromises`).
-4. **Live Chaos Trio (`4 Chaos`):**
-   - **RSVP Diff:** Lock parent VIP tables, load **Gupta Family (6 · 1 Wheelchair)**, preview reshuffle (dims untouched tables to `25%` opacity, shows Reserve Table `#41` + Impact Card: `+6 Added · 0 Moved · 100% Hard Rules Kept · Minimal Disruption`).
-   - **Drama Radar:** Drag or trigger `Sharma → Verma` to flash a pulsing crimson SVG line, conflict alert, and 1-click safe table move.
-   - **Can I Shift?:** Returns both a candid **Private Host Note (Internal Truth)** and a rivalry-free **Polite Guest Reply (Copy-Ready)** plus a 1-click **Apply Alternative Table #14** button.
+---
 
-## AWS Architecture
-```text
-Frontend (AWS Amplify · React 18 + Vite + Pure SVG)
-   │  VITE_API_SCAN_HALL_URL / VITE_API_PARSE_GUESTS_URL / VITE_API_SOLVE_URL
-   ▼
-AWS Lambda Function URLs (Node.js 20 · 512MB · 30s · CORS *)
-   ├─ ScanHallFunction      ──► Amazon Bedrock Vision (nova-lite-v1:0)
-   ├─ ParseGuestsFunction   ──► Amazon Bedrock Vision + Deterministic Voice Parser
-   └─ SolveSeatingFunction  ──► shared/solver.ts (solve | rsvp_diff | evaluate_shift)
+## 📖 Overview
 
-Orchestrated batch pipeline: backend/step-function.asl.json
-   Parallel(ScanHall, ParseGuests) ──► SolveSeating
+Planning seating for a large Indian wedding is more complicated than assigning guests to tables.
+
+You need to consider family relationships, personal preferences, accessibility, comfort, and even family rivalries — while making room for unexpected last-minute RSVPs.
+
+**Mehfil** solves this problem by combining intelligent seating optimization, image recognition, voice input, and interactive venue mapping into one platform.
+
+Designed to handle **400+ guests across 40+ tables**, Mehfil helps wedding organizers create comfortable, accessible, and conflict-aware seating arrangements in seconds.
+
+### ✨ At a Glance
+
+| | Details |
+|---|---|
+| 🎯 Target | Large Indian winter weddings |
+| 👥 Capacity | 400 guests |
+| 🪑 Seating | 40 tables × 10 seats |
+| 📸 Input | Hall photos and handwritten guest diaries |
+| 🎙️ Voice | Indian English (`en-IN`) |
+| 🧠 Intelligence | AI-assisted extraction + deterministic seating solver |
+| ☁️ Cloud | AWS Amplify, Lambda, Bedrock and Step Functions |
+
+---
+
+## 🚀 Features
+
+Mehfil brings together four major stages of wedding seating management.
+
+```mermaid
+flowchart LR
+    A["🏛️ Venue Studio"] --> B["👥 Guest Management"]
+    B --> C["🪑 Smart Seating"]
+    C --> D["⚡ Live Adjustments"]
+
+    style A fill:#E8EAF6,stroke:#5C6BC0,color:#222
+    style B fill:#E0F2F1,stroke:#00897B,color:#222
+    style C fill:#FFF3E0,stroke:#FB8C00,color:#222
+    style D fill:#FCE4EC,stroke:#D81B60,color:#222
 ```
 
-## Local Development (Backend + Frontend Together)
-```powershell
-# 1. Verify solver invariants & edge cases (400/400, split family, diff, shift, deadlocks)
-node scripts/verify-solver.mjs
+### 1. 🏛️ Snap-to-Map Venue Studio
 
-# 2. Install dependencies once
+Turn an ordinary wedding hall photograph or rough sketch into an interactive seating map.
+
+- Upload hall images in PNG, JPG, WEBP or AVIF formats.
+- Detect important venue locations using AI.
+- Identify the main entrance, heaters, stage/DJ, washrooms, ramps and buffet.
+- Drag and reposition detected markers to correct their locations.
+- Update venue zones interactively.
+
+**Why it matters:** Wedding organizers don't need a professionally designed CAD floor plan to get started.
+
+### 2. 👥 Guest & VIP Management
+
+Add hundreds of guests without manually entering every detail.
+
+- Scan handwritten guest diaries using image recognition.
+- Add guests through live Indian-English voice input.
+- Load predefined guest lists for quick demonstrations.
+- Organize guests into VIP tiers:
+  - Tier 1: Immediate family
+  - Tier 2: Extended family
+  - Tier 3: Friends
+- Track elderly and wheelchair-accessibility requirements.
+- Represent family relationships and rivalries using guest connections.
+
+**Why it matters:** Managing 400 guest records becomes significantly easier.
+
+### 3. 🪑 Intelligent Seating Solver
+
+Generate a seating arrangement while considering guest relationships, venue conditions and special requirements.
+
+| Seating Rule | What Mehfil Does |
+|---|---|
+| Elderly comfort | Prioritizes warm, quiet and convenient locations |
+| Accessibility | Respects wheelchair spaces and accessible aisles |
+| Family relationships | Keeps connected family members together |
+| Large families | Splits oversized families across adjacent tables |
+| Rivalries | Keeps guests with known conflicts separated |
+| Venue conditions | Considers heaters, entrances and noisy areas |
+
+The seating hall provides:
+
+- Interactive 40-table floor plan.
+- Guest initials and table assignments.
+- Warmth, accessibility, quiet and zero-drama scores.
+- A **Why This Seat?** explanation for seating decisions.
+
+### 4. ⚡ Live Chaos Management
+
+Wedding plans can change at any moment. Mehfil provides tools to handle unexpected situations without unnecessarily rebuilding the entire seating plan.
+
+| Feature | Function |
+|---|---|
+| **RSVP Diff Mode** | Accommodates late RSVPs and highlights only affected tables and guests. |
+| **Drama Radar** | Detects seating conflicts when guests are moved near rivals and suggests safer alternatives. |
+| **Can I Shift? Advisor** | Evaluates table-change requests and provides private host explanations and polite guest replies. |
+
+#### RSVP Diff Mode
+
+Add a new family after the seating arrangement has already been generated.
+
+Mehfil:
+1. Keeps protected VIP tables intact.
+2. Recalculates the seating arrangement.
+3. Highlights newly assigned and moved guests.
+4. Displays the impact before applying changes.
+
+#### Drama Radar
+
+When a guest is dragged onto a conflicting table or an adjacent table, Mehfil:
+
+- Highlights the conflict visually.
+- Explains which seating rule was violated.
+- Suggests a safe alternative.
+- Provides a one-click move option.
+
+#### Can I Shift? Advisor
+
+When someone requests an unavailable or unsuitable table, Mehfil provides:
+
+- **Private Host Note:** Explains the actual reason the request cannot be accommodated.
+- **Polite Guest Reply:** Generates a copy-ready, diplomatic response.
+- **Alternative Seating:** Suggests another suitable table.
+
+---
+
+## 🧭 How It Works
+
+The complete workflow is designed around four simple steps.
+
+```mermaid
+flowchart TD
+    A["🏛️ STEP 1: VENUE SETUP"]
+    A1["Upload hall photo or sketch"]
+    A2["Detect venue zones and adjust markers"]
+
+    B["👥 STEP 2: ADD GUESTS"]
+    B1["Scan handwritten diary"]
+    B2["Use voice input or guest presets"]
+    B3["Extract preferences and relationships"]
+
+    C["🪑 STEP 3: GENERATE SEATING"]
+    C1["Apply seating constraints"]
+    C2["Run deterministic solver"]
+    C3["Display interactive seating chart"]
+
+    D["⚡ STEP 4: HANDLE CHANGES"]
+    D1["Add late RSVPs"]
+    D2["Detect conflicts and recalculate"]
+    D3["Review and apply updated seating"]
+
+    A --> A1 --> A2 --> B
+    B --> B1
+    B --> B2
+    B --> B3
+    B1 --> C
+    B2 --> C
+    B3 --> C
+    C --> C1 --> C2 --> C3 --> D
+    D --> D1 --> D2 --> D3
+```
+
+---
+
+## 🏗️ Architecture
+
+Mehfil uses AWS services for image processing, guest extraction, seating operations and application hosting.
+
+### System Architecture
+
+```mermaid
+flowchart TD
+    U["👤 User"]
+    UI["React + Vite Frontend<br/>Interactive SVG Seating Planner"]
+
+    U --> UI
+
+    UI -->|"Hall Photo"| H["Scan Hall Lambda"]
+    UI -->|"Diary Photo / Voice"| G["Parse Guests Lambda"]
+    UI -->|"Seating / RSVP / Shift"| S["Solve Seating Lambda"]
+
+    H --> B["Amazon Bedrock<br/>Nova Lite"]
+    G --> B
+
+    S --> R["Shared Deterministic<br/>Seating Solver"]
+
+    SF["AWS Step Functions<br/>Batch Pipeline"]
+    SF --> H
+    SF --> G
+    H --> SF
+    G --> SF
+    SF --> S
+
+    S --> UI
+    H --> UI
+    G --> UI
+
+    UI --- A["AWS Amplify Hosting"]
+
+    style UI fill:#E8EAF6,stroke:#5C6BC0,color:#222
+    style B fill:#FFF3E0,stroke:#FB8C00,color:#222
+    style R fill:#E0F2F1,stroke:#00897B,color:#222
+```
+
+### AWS Services
+
+| Service | Component | Responsibility |
+|---|---|---|
+| AWS Amplify Gen 3 | Frontend Hosting | Hosts the React + Vite application over HTTPS. |
+| Amazon Bedrock | Nova Lite | Extracts venue information and guest details from images and text. |
+| AWS Lambda | `scan-hall` | Processes wedding hall images. |
+| AWS Lambda | `parse-guests` | Extracts guest information from diary images and voice input. |
+| AWS Lambda | `solve-seating` | Handles seating generation, RSVP updates and table-change operations. |
+| AWS Step Functions | Batch Pipeline | Coordinates the processing workflow. |
+| AWS CloudFormation | Infrastructure | Defines and deploys backend resources. |
+| Amazon S3 | Deployment Bucket | Stores deployment artifacts. |
+
+**Important design decision:** Bedrock is used for understanding and extracting information. Actual seating assignments are handled by the deterministic solver, ensuring that seating rules are enforced independently of AI-generated responses.
+
+**AWS Region:** `ap-southeast-2`
+
+---
+
+## 🛠️ Technology Stack
+
+| Category | Technologies |
+|---|---|
+| Frontend | React 18, Vite |
+| Styling | Tailwind CSS |
+| Visualization | SVG, Interactive Floor Plan |
+| Language | TypeScript, JavaScript |
+| AI / Image Understanding | Amazon Bedrock, Nova Lite |
+| Backend | Node.js 20, AWS Lambda |
+| Workflow Orchestration | AWS Step Functions |
+| Hosting | AWS Amplify Gen 3 |
+| Infrastructure | AWS CloudFormation, Amazon S3 |
+
+---
+
+## 📁 Project Structure
+
+```text
+mehfil/
+│
+├── frontend/
+│   └── React + Vite application
+│       ├── Components
+│       ├── Pages
+│       └── Interactive seating interface
+│
+├── shared/
+│   ├── schema.ts
+│   ├── solver.ts
+│   ├── voiceParser.ts
+│   └── seedData.ts
+│
+├── backend/
+│   ├── handlers/
+│   │   ├── scan-hall
+│   │   ├── parse-guests
+│   │   └── solve-seating
+│   ├── devServer.ts
+│   ├── bundle-lambdas.mjs
+│   ├── template.yaml
+│   └── step-function.asl.json
+│
+├── scripts/
+│   └── verify-solver.mjs
+│
+└── README.md
+```
+
+### Folder Responsibilities
+
+| Directory | Purpose |
+|---|---|
+| `frontend/` | User interface, guest management and interactive venue planner. |
+| `shared/` | Shared data models, seating logic, voice parser and sample data. |
+| `backend/` | AWS Lambda handlers, local API server and deployment configuration. |
+| `scripts/` | Automated verification of seating solver invariants. |
+
+---
+
+## 💻 Getting Started
+
+Follow these steps to run Mehfil locally.
+
+### Prerequisites
+
+Make sure you have:
+
+- Node.js 20 or later.
+- npm.
+- AWS CLI (for cloud deployment).
+- AWS credentials with appropriate permissions (for cloud services).
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/YOUR_USERNAME/mehfil-ai.git
+cd mehfil-ai
+```
+
+### 2. Install Dependencies
+
+Install the frontend and backend packages separately.
+
+```bash
 npm --prefix backend install
 npm --prefix frontend install
+```
 
-# 3. Start local Lambda runner (port 3001) — Terminal 1
+### 3. Start the Backend
+
+```bash
 npm --prefix backend run dev:api
+```
 
-# 4. Start Vite frontend (port 5173, proxies /api -> 3001) — Terminal 2
+### 4. Start the Frontend
+
+Open another terminal:
+
+```bash
 npm --prefix frontend run dev
 ```
-*(To test live Bedrock Vision locally, copy `backend/.env.example` to `backend/.env` and set `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and optional `BEDROCK_MODEL_ID`.)*
 
-## AWS Deployment (`ap-southeast-2`, Project `mehfil`)
+Open the local URL displayed by Vite in your browser.
 
-### 1. Deploy Backend (CloudFormation / Lambdas / Step Functions)
-```powershell
-cd backend
-npm install
-node bundle-lambdas.mjs
-aws cloudformation deploy `
-  --template-file template.yaml `
-  --stack-name mehfil-backend `
-  --parameter-overrides ArtifactBucket=<your-s3-bucket> BedrockModelId=apac.amazon.nova-lite-v1:0 `
-  --capabilities CAPABILITY_IAM `
-  --profile mehfil `
+### 5. Verify the Seating Solver
+
+Run the automated solver verification script:
+
+```bash
+node scripts/verify-solver.mjs
+```
+
+This checks the seating solver against the configured 400-guest seating invariants.
+
+---
+
+## ☁️ AWS Deployment
+
+Mehfil's backend and frontend can be deployed independently.
+
+### Backend Deployment
+
+First, configure your AWS credentials and deployment bucket.
+
+Then bundle the Lambda functions:
+
+```bash
+node backend/bundle-lambdas.mjs
+```
+
+Deploy the CloudFormation stack:
+
+```bash
+aws cloudformation deploy \
+  --template-file backend/template.yaml \
+  --stack-name mehfil-backend \
+  --parameter-overrides ArtifactBucket=<bucket> \
+  --capabilities CAPABILITY_IAM \
+  --profile mehfil \
   --region ap-southeast-2
 ```
-Outputs `ScanHallFunctionUrl`, `ParseGuestsFunctionUrl`, `SolveSeatingFunctionUrl`, and `StateMachineArn`.
 
-### 2. Deploy Frontend (AWS Amplify Gen 3)
-`amplify.jsonc` at the repository root builds `frontend/` cleanly with `shared/`. Set the 3 Lambda Function URLs via Amplify Gen 3 variables and deploy:
-```powershell
-aws amplifygen3 create --name mehfil --profile mehfil --region ap-southeast-2
-aws amplifygen3 var set VITE_API_SCAN_HALL_URL <ScanHallFunctionUrl> -e preview -e production --app mehfil --profile mehfil --region ap-southeast-2
-aws amplifygen3 var set VITE_API_PARSE_GUESTS_URL <ParseGuestsFunctionUrl> -e preview -e production --app mehfil --profile mehfil --region ap-southeast-2
-aws amplifygen3 var set VITE_API_SOLVE_URL <SolveSeatingFunctionUrl> -e preview -e production --app mehfil --profile mehfil --region ap-southeast-2
-aws amplifygen3 deploy --app mehfil --profile mehfil --region ap-southeast-2
+### Frontend Deployment
+
+```bash
+aws amplifygen3 deploy \
+  --app mehfil \
+  --profile mehfil \
+  --region ap-southeast-2
 ```
 
-For local Vite development (`npm --prefix frontend run build` / `dev`), put those same 3 keys into `frontend/.env` (see `frontend/.env.example`).
+---
 
-## Repository Layout
-- `shared/schema.ts` — Single source of truth TypeScript interfaces & zone/VIP helpers
-- `shared/seedData.ts` — Realistic scarcity Winter Hall (40×10), Sample Diary, 400-guest wedding, Gupta Family preset
-- `shared/solver.ts` — Deterministic seating solver, auto-splitter, deadlock detector, RSVP diff, Drama Radar, Diplomatic Shift Advisor
-- `shared/voiceParser.ts` — Indian-relation voice/text parser with fuzzy rivalry detection
-- `backend/handlers/` — `_http.ts`, `scanHall.ts`, `parseGuests.ts`, `solveSeating.ts`
-- `backend/bundle-lambdas.mjs` — `esbuild` CJS packager creating `.dist-zips/*.zip`
-- `backend/devServer.ts` — Lightweight local Lambda runner (`port 3001`) with `.env` loader
-- `backend/template.yaml` — CloudFormation template (3 Node.js 20 Lambdas, Function URLs, least-privilege IAM, Step Functions state machine)
-- `backend/step-function.asl.json` — ASL pipeline (`Parallel(ScanHall, ParseGuests) -> SolveSeating` with retries & catch)
-- `amplify.jsonc` & `amplify.yml` — AWS Amplify build configuration (`frontend/dist`)
-- `frontend/` — React 18 + Vite + TypeScript + Tailwind CSS + Lucide React
-- `scripts/verify-solver.mjs` — Automated invariant check script
+## 🎯 Why Mehfil?
+
+Traditional seating arrangements often require organizers to manually balance guest preferences, family relationships and venue limitations.
+
+Mehfil brings these considerations into one intelligent workflow.
+
+- **Less manual work:** Add guests through images and voice.
+- **Better comfort:** Consider temperature, noise and accessibility.
+- **Smarter arrangements:** Handle family groupings and seating restrictions.
+- **Less disruption:** Manage last-minute changes with minimal unnecessary movement.
+- **Better communication:** Explain seating decisions and provide diplomatic guest responses.
+
+**Mehfil isn't just about finding an empty chair. It's about finding the right place for every guest.**
+
+---
+
+<p align="center">
+  <strong>🎊 Mehfil — Every Guest. Their Perfect Place.</strong>
+  <br/><br/>
+  <a href="https://preview-6mqz--mehfil-gpquzh.amplify.app">🚀 Try the Live Application</a>
+</p>
